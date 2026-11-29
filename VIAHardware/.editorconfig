@@ -1,0 +1,13 @@
+root = true
+
+[*]
+charset = utf-8
+insert_final_newline = true
+
+[*.{java,cs,razor}]
+indent_style = space
+indent_size = 4
+
+[*.{json,xml,csproj,proto}]
+indent_style = space
+indent_size = 2

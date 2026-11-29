@@ -1,0 +1,160 @@
+@page "/"
+@rendermode InteractiveServer
+@implements IDisposable
+@inject HttpClient Http
+
+<PageTitle>Orders</PageTitle>
+
+<h1>VIAHardware – PoC</h1>
+
+<h3>Place an order (customer)</h3>
+<div>
+    <input placeholder="Customer name" @bind="customerName" />
+    <input placeholder="Product" @bind="productName" />
+    <input type="number" min="1" @bind="quantity" style="width:60px" />
+    <button @onclick="PlaceOrder">Place order</button>
+</div>
+
+@if (message != null)
+{
+    <p style="color:@(success ? "green" : "red")">@message</p>
+}
+
+<h3>All orders (employee)</h3>
+
+@if (orders == null)
+{
+    <p>Loading...</p>
+}
+else if (orders.Count == 0)
+{
+    <p>No orders yet.</p>
+}
+else
+{
+    <table border="1" cellpadding="6">
+        <thead>
+            <tr>
+                <th>Id</th><th>Customer</th><th>Product</th><th>Qty</th><th>Status</th><th>Created</th><th></th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var o in orders)
+            {
+                <tr>
+                    <td>@o.Id</td>
+                    <td>@o.CustomerName</td>
+                    <td>@o.ProductName</td>
+                    <td>@o.Quantity</td>
+                    <td>@o.Status</td>
+                    <td>@o.CreatedAt</td>
+                    <td>
+                        @if (o.Status == "Pending")
+                        {
+                            <button @onclick='() => SetStatus(o.Id, "Accepted")'>Accept</button>
+                            <button @onclick='() => SetStatus(o.Id, "Declined")'>Decline</button>
+                        }
+                        else if (o.Status == "Accepted")
+                        {
+                            <button @onclick='() => SetStatus(o.Id, "Ready")'>Ready for pickup</button>
+                        }
+                        else if (o.Status == "Ready")
+                        {
+                            <button @onclick='() => SetStatus(o.Id, "Collected")'>Collected</button>
+                        }
+                    </td>
+                </tr>
+            }
+        </tbody>
+    </table>
+}
+
+@code {
+    private List<OrderView>? orders;
+    private string customerName = "";
+    private string productName = "";
+    private int quantity = 1;
+    private string? message;
+    private bool success;
+    private readonly CancellationTokenSource cts = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadOrders();
+        _ = AutoRefresh();
+    }
+
+    // Reloads the list every 5 seconds so new orders show up without a page reload
+    private async Task AutoRefresh()
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(5));
+        try
+        {
+            while (await timer.WaitForNextTickAsync(cts.Token))
+            {
+                await InvokeAsync(async () =>
+                {
+                    await LoadOrders();
+                    StateHasChanged();
+                });
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task LoadOrders()
+    {
+        try
+        {
+            orders = await Http.GetFromJsonAsync<List<OrderView>>("api/orders");
+        }
+        catch (HttpRequestException e)
+        {
+            Show(false, "Could not load orders: " + e.Message);
+        }
+    }
+
+    private async Task PlaceOrder()
+    {
+        await Send(() => Http.PostAsJsonAsync("api/orders", new { customerName, productName, quantity }),
+            "Order placed");
+    }
+
+    private async Task SetStatus(int id, string status)
+    {
+        await Send(() => Http.PutAsJsonAsync($"api/orders/{id}/status", new { status }),
+            $"Order {id} is now {status}");
+    }
+
+    // Sends a request, shows success or the error text from the Web API, then reloads the list
+    private async Task Send(Func<Task<HttpResponseMessage>> request, string okMessage)
+    {
+        try
+        {
+            HttpResponseMessage response = await request();
+            if (response.IsSuccessStatusCode)
+            {
+                Show(true, okMessage);
+                await LoadOrders();
+            }
+            else
+            {
+                Show(false, await response.Content.ReadAsStringAsync());
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            Show(false, "Web API is not reachable: " + e.Message);
+        }
+    }
+
+    private void Show(bool ok, string text)
+    {
+        success = ok;
+        message = text;
+    }
+
+    public void Dispose() => cts.Cancel();
+}

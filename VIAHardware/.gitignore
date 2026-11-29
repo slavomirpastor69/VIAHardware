@@ -1,0 +1,23 @@
+# .NET
+bin/
+obj/
+.vs/
+*.user
+*.suo
+
+# Java / Maven
+target/
+*.iml
+
+# IntelliJ and Rider
+.idea/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets (commit a db.example.properties instead)
+Java/src/main/resources/db.properties
