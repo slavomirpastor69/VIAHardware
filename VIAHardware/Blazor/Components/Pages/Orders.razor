@@ -7,23 +7,10 @@
 
 <h1>VIAHardware – PoC</h1>
 
-<h3>Place an order (customer)</h3>
+<h3>Place a click &amp; collect order (customer)</h3>
 <div>
     <label>Customer id <input type="number" min="1" @bind="customerId" style="width:60px" /></label>
-    <label>
-        <select @bind="deliveryType">
-            <option>Pickup</option>
-            <option>Delivery</option>
-        </select>
-    </label>
-    @if (deliveryType == "Pickup")
-    {
-        <label>Pickup time <input type="datetime-local" @bind="pickupTime" /></label>
-    }
-    else
-    {
-        <input placeholder="Delivery address" @bind="deliveryAddress" style="width:250px" />
-    }
+    <label>Pickup time <input type="datetime-local" @bind="pickupTime" /></label>
 </div>
 @foreach (var item in items)
 {
@@ -65,7 +52,7 @@ else
     <table border="1" cellpadding="6">
         <thead>
             <tr>
-                <th>Id</th><th>Customer</th><th>Products</th><th>Total</th><th>Delivery</th>
+                <th>Id</th><th>Customer</th><th>Products</th><th>Total</th><th>Pickup</th>
                 <th>Status</th><th>Ordered</th><th>Handled by</th><th></th>
             </tr>
         </thead>
@@ -82,7 +69,7 @@ else
                         }
                     </td>
                     <td>@o.Total.ToString("0.00")</td>
-                    <td>@(o.DeliveryType == "Pickup" ? $"Pickup {o.PickupTime}" : $"Delivery to {o.DeliveryAddress}")</td>
+                    <td>@o.PickupTime</td>
                     <td>
                         @o.Status
                         @if (o.DeclineReason != null)
@@ -97,12 +84,11 @@ else
                         {
                             <button @onclick='() => SetStatus(o.Id, "Accepted")'>Accept</button>
                             <button @onclick='() => SetStatus(o.Id, "Declined")'>Decline</button>
-                            <button @onclick='() => SetStatus(o.Id, "Cancelled")'>Cancel</button>
+                            <button @onclick='() => SetStatus(o.Id, "Cancelled")'>Cancel (customer)</button>
                         }
                         else if (o.Status == "Accepted")
                         {
                             <button @onclick='() => SetStatus(o.Id, "Completed")'>Completed</button>
-                            <button @onclick='() => SetStatus(o.Id, "Cancelled")'>Cancel</button>
                         }
                     </td>
                 </tr>
@@ -120,9 +106,7 @@ else
 
     private List<OrderView>? orders;
     private int customerId = 1;
-    private string deliveryType = "Pickup";
     private DateTime pickupTime = DateTime.Today.AddDays(1).AddHours(12);
-    private string deliveryAddress = "";
     private readonly List<ItemInput> items = [new ItemInput()];
     private int? employeeId;
     private string declineReason = "";
@@ -173,9 +157,7 @@ else
         var body = new
         {
             customerId,
-            deliveryType,
-            deliveryAddress = deliveryType == "Delivery" ? deliveryAddress : null,
-            pickupTime = deliveryType == "Pickup" ? pickupTime.ToString("yyyy-MM-dd HH:mm") : null,
+            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm"),
             items = items.Select(i => new { productId = i.ProductId, quantity = i.Quantity })
         };
         await Send(() => Http.PostAsJsonAsync("api/orders", body), "Order placed");

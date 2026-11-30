@@ -62,15 +62,10 @@ CREATE TABLE orders
     handled_by       INT          REFERENCES employee (employee_id) ON DELETE SET NULL,
     order_date       TIMESTAMP    NOT NULL DEFAULT NOW(),
     status           VARCHAR(20)  NOT NULL DEFAULT 'Pending',
-    delivery_type    VARCHAR(10)  NOT NULL,
-    delivery_address VARCHAR(200),
-    pickup_time      TIMESTAMP,
+    pickup_time      TIMESTAMP    NOT NULL, -- click and collect only: every order is picked up in the shop
     decline_reason   VARCHAR(200),
     CONSTRAINT orders_valid_status CHECK (status IN ('Pending', 'Accepted', 'Declined', 'Completed', 'Cancelled')),
-    CONSTRAINT orders_valid_delivery_type CHECK (delivery_type IN ('Pickup', 'Delivery')),
-    CONSTRAINT orders_delivery_needs_address CHECK (delivery_type = 'Pickup' OR delivery_address IS NOT NULL),
-    CONSTRAINT orders_pickup_needs_time CHECK (delivery_type <> 'Pickup' OR pickup_time IS NOT NULL),
-    CONSTRAINT orders_pickup_after_order CHECK (pickup_time IS NULL OR pickup_time >= order_date),
+    CONSTRAINT orders_pickup_after_order CHECK (pickup_time >= order_date),
     CONSTRAINT orders_reason_only_when_declined CHECK (decline_reason IS NULL OR status = 'Declined')
 );
 

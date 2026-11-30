@@ -32,21 +32,14 @@ public class OrdersController : ControllerBase
     }
 
     // POST api/orders
-    // body: { "customerId": 1, "deliveryType": "Pickup", "pickupTime": "2026-12-01T14:30",
-    //         "deliveryAddress": null, "items": [ { "productId": 1, "quantity": 2 } ] }
+    // body: { "customerId": 1, "pickupTime": "2026-12-01T14:30",
+    //         "items": [ { "productId": 1, "quantity": 2 } ] }   (click and collect only)
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] CreateOrderBody body)
     {
-        if (!Enum.TryParse(body.DeliveryType, ignoreCase: true, out DeliveryType deliveryType))
-        {
-            return BadRequest($"Unknown delivery type '{body.DeliveryType}', use Pickup or Delivery");
-        }
-
         var request = new CreateOrderRequest
         {
             CustomerId = body.CustomerId,
-            DeliveryType = deliveryType,
-            DeliveryAddress = body.DeliveryAddress ?? "",
             PickupTime = body.PickupTime ?? ""
         };
         request.Items.AddRange((body.Items ?? []).Select(i => new CreateOrderItem
@@ -102,8 +95,6 @@ public class OrdersController : ControllerBase
         HandledBy = o.HandledBy == 0 ? (int?)null : o.HandledBy,
         o.OrderDate,
         Status = o.Status.ToString(),
-        DeliveryType = o.DeliveryType.ToString(),
-        DeliveryAddress = NullIfEmpty(o.DeliveryAddress),
         PickupTime = NullIfEmpty(o.PickupTime),
         DeclineReason = NullIfEmpty(o.DeclineReason),
         Items = o.Items.Select(i => new { i.ProductId, i.ProductName, i.Quantity, i.UnitPrice }),
@@ -125,7 +116,6 @@ public class OrdersController : ControllerBase
 
 public record CreateOrderItemBody(int ProductId, int Quantity);
 
-public record CreateOrderBody(int CustomerId, string? DeliveryType, string? DeliveryAddress,
-    string? PickupTime, List<CreateOrderItemBody>? Items);
+public record CreateOrderBody(int CustomerId, string? PickupTime, List<CreateOrderItemBody>? Items);
 
 public record UpdateStatusBody(string Status, int? EmployeeId, string? DeclineReason);

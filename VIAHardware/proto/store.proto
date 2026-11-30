@@ -24,12 +24,6 @@ enum OrderStatus {
   CANCELLED = 5;
 }
 
-// Same values as the CHECK on orders.delivery_type
-enum DeliveryType {
-  PICKUP = 0;
-  DELIVERY = 1;
-}
-
 // One row of order_item, plus the product name for display
 message OrderItem {
   int32 product_id = 1;
@@ -38,7 +32,7 @@ message OrderItem {
   double unit_price = 4;  // price at the moment the order was placed
 }
 
-// One row of orders, with its items
+// One row of orders, with its items. Every order is click and collect (pickup in the shop).
 message Order {
   int32 id = 1;
   int32 customer_id = 2;
@@ -46,9 +40,8 @@ message Order {
   int32 handled_by = 4;         // employee_id, 0 = nobody yet
   string order_date = 5;        // "yyyy-MM-dd HH:mm:ss"
   OrderStatus status = 6;
-  DeliveryType delivery_type = 7;
-  string delivery_address = 8;  // only for DELIVERY
-  string pickup_time = 9;       // only for PICKUP, "yyyy-MM-dd HH:mm"
+  reserved 7, 8;                // were delivery_type / delivery_address, we only do click and collect
+  string pickup_time = 9;       // "yyyy-MM-dd HH:mm"
   string decline_reason = 10;   // only when DECLINED
   repeated OrderItem items = 11;
   double total = 12;
@@ -61,9 +54,8 @@ message CreateOrderItem {
 
 message CreateOrderRequest {
   int32 customer_id = 1;
-  DeliveryType delivery_type = 2;
-  string delivery_address = 3;  // required for DELIVERY
-  string pickup_time = 4;       // required for PICKUP, "yyyy-MM-dd HH:mm"
+  reserved 2, 3;                // were delivery_type / delivery_address
+  string pickup_time = 4;       // required, "yyyy-MM-dd HH:mm"
   repeated CreateOrderItem items = 5;
 }
 

@@ -7,9 +7,9 @@ import java.util.Set;
 
 // Which status changes are allowed (the statuses come from the CHECK in schema.sql).
 //
-// PENDING  -> ACCEPTED, DECLINED, CANCELLED
-// ACCEPTED -> COMPLETED, CANCELLED
-// DECLINED, COMPLETED, CANCELLED are final.
+// PENDING  -> ACCEPTED or DECLINED (employee), or CANCELLED (customer cancels before it is accepted)
+// ACCEPTED -> COMPLETED (customer picked it up)
+// DECLINED, COMPLETED and CANCELLED are final.
 public final class OrderStatusRules {
 
     private OrderStatusRules() {
@@ -18,7 +18,7 @@ public final class OrderStatusRules {
     public static Set<OrderStatus> allowedNext(OrderStatus current) {
         return switch (current) {
             case PENDING -> EnumSet.of(OrderStatus.ACCEPTED, OrderStatus.DECLINED, OrderStatus.CANCELLED);
-            case ACCEPTED -> EnumSet.of(OrderStatus.COMPLETED, OrderStatus.CANCELLED);
+            case ACCEPTED -> EnumSet.of(OrderStatus.COMPLETED);
             default -> EnumSet.noneOf(OrderStatus.class);
         };
     }

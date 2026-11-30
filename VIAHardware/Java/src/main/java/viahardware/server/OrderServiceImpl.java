@@ -43,22 +43,13 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
                 }
             }
 
-            String address = null;
-            LocalDateTime pickupTime = null;
-            if (request.getDeliveryType() == DeliveryType.DELIVERY) {
-                if (request.getDeliveryAddress().isBlank()) {
-                    throw invalid("Delivery address is required for delivery");
-                }
-                address = request.getDeliveryAddress().trim();
-            } else {
-                pickupTime = parsePickupTime(request.getPickupTime());
-                if (pickupTime.isBefore(LocalDateTime.now())) {
-                    throw invalid("Pickup time must be in the future");
-                }
+            // Click and collect only: every order needs a pickup time in the future
+            LocalDateTime pickupTime = parsePickupTime(request.getPickupTime());
+            if (pickupTime.isBefore(LocalDateTime.now())) {
+                throw invalid("Pickup time must be in the future");
             }
 
-            Order order = repository.create(request.getCustomerId(), request.getDeliveryType(),
-                    address, pickupTime, request.getItemsList());
+            Order order = repository.create(request.getCustomerId(), pickupTime, request.getItemsList());
             System.out.println("Created order " + order.getId() + " for " + order.getCustomerName()
                     + " (" + order.getItemsCount() + " products, total " + order.getTotal() + ")");
 
@@ -115,7 +106,7 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
     // Accepts "2026-12-01 14:30" and "2026-12-01T14:30" (what an HTML date-time input sends)
     private static LocalDateTime parsePickupTime(String text) {
         if (text.isBlank()) {
-            throw invalid("Pickup time is required for pickup");
+            throw invalid("Pickup time is required");
         }
         try {
             return LocalDateTime.parse(text.trim().replace('T', ' '), PICKUP_TIME);

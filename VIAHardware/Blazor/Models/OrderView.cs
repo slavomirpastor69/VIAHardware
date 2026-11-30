@@ -8,8 +8,6 @@ public record OrderView(
     int? HandledBy,
     string OrderDate,
     string Status,
-    string DeliveryType,
-    string? DeliveryAddress,
     string? PickupTime,
     string? DeclineReason,
     List<OrderItemView> Items,

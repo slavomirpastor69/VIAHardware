@@ -1,7 +1,6 @@
 package viahardware.server.database;
 
 import viahardware.grpc.CreateOrderItem;
-import viahardware.grpc.DeliveryType;
 import viahardware.grpc.Order;
 import viahardware.grpc.OrderStatus;
 
@@ -13,10 +12,8 @@ import java.util.Optional;
 // interface, so the database can be swapped (or faked in tests) without touching it.
 public interface OrderRepository {
 
-    // Saves the order and its items and reserves the stock, all or nothing.
-    // pickupTime is only used for PICKUP, deliveryAddress only for DELIVERY.
-    Order create(int customerId, DeliveryType deliveryType, String deliveryAddress,
-                 LocalDateTime pickupTime, List<CreateOrderItem> items);
+    // Saves a click-and-collect order and its items and reserves the stock, all or nothing.
+    Order create(int customerId, LocalDateTime pickupTime, List<CreateOrderItem> items);
 
     List<Order> findAll();
 

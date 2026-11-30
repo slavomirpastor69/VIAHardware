@@ -1,7 +1,6 @@
 package viahardware.server.database;
 
 import viahardware.grpc.CreateOrderItem;
-import viahardware.grpc.DeliveryType;
 import viahardware.grpc.Order;
 import viahardware.grpc.OrderItem;
 import viahardware.grpc.OrderStatus;
@@ -22,7 +21,7 @@ import java.util.Map;
 import java.util.Optional;
 
 // Stores orders in the PostgreSQL tables from schema.sql:
-//   orders      one row per order
+//   orders      one row per order (always click and collect)
 //   order_item  one row per product in an order (with the price at order time)
 //   product     stock / reserved are updated when orders change status
 //   customer    used for the customer name
@@ -42,7 +41,7 @@ public class PostgresOrderRepository implements OrderRepository {
 
     private static final String SELECT_ORDERS =
             "SELECT o.order_id, o.customer_id, c.first_name, c.last_name, o.handled_by, o.order_date, "
-                    + "o.status, o.delivery_type, o.delivery_address, o.pickup_time, o.decline_reason "
+                    + "o.status, o.pickup_time, o.decline_reason "
                     + "FROM orders o JOIN customer c ON c.customer_id = o.customer_id ";
 
     private static final String SELECT_ITEMS =
@@ -58,8 +57,7 @@ public class PostgresOrderRepository implements OrderRepository {
     // ---------------------------------------------------------------- create
 
     @Override
-    public Order create(int customerId, DeliveryType deliveryType, String deliveryAddress,
-                        LocalDateTime pickupTime, List<CreateOrderItem> items) {
+    public Order create(int customerId, LocalDateTime pickupTime, List<CreateOrderItem> items) {
         // The same product twice in one request becomes one row (order_item has PRIMARY KEY order_id+product_id)
         Map<Integer, Integer> quantities = new LinkedHashMap<>();
         for (CreateOrderItem item : items) {
@@ -70,7 +68,7 @@ public class PostgresOrderRepository implements OrderRepository {
             connection.setAutoCommit(false); // start transaction
             try {
                 requireCustomer(connection, customerId);
-                int orderId = insertOrder(connection, customerId, deliveryType, deliveryAddress, pickupTime);
+                int orderId = insertOrder(connection, customerId, pickupTime);
                 for (Map.Entry<Integer, Integer> item : quantities.entrySet()) {
                     BigDecimal price = reserveStock(connection, item.getKey(), item.getValue());
                     insertItem(connection, orderId, item.getKey(), item.getValue(), price);
@@ -98,16 +96,14 @@ public class PostgresOrderRepository implements OrderRepository {
         }
     }
 
-    private int insertOrder(Connection connection, int customerId, DeliveryType deliveryType,
-                            String deliveryAddress, LocalDateTime pickupTime) throws SQLException {
-        String sql = "INSERT INTO orders (customer_id, status, delivery_type, delivery_address, pickup_time) "
-                + "VALUES (?, ?, ?, ?, ?) RETURNING order_id";
+    // Click and collect only: every order has a pickup time, there is no delivery
+    private int insertOrder(Connection connection, int customerId, LocalDateTime pickupTime) throws SQLException {
+        String sql = "INSERT INTO orders (customer_id, status, pickup_time) "
+                + "VALUES (?, ?, ?) RETURNING order_id";
         try (PreparedStatement statement = connection.prepareStatement(sql)) {
             statement.setInt(1, customerId);
             statement.setString(2, toDb(OrderStatus.PENDING));
-            statement.setString(3, toDb(deliveryType));
-            statement.setString(4, deliveryType == DeliveryType.DELIVERY ? deliveryAddress : null);
-            statement.setTimestamp(5, deliveryType == DeliveryType.PICKUP ? Timestamp.valueOf(pickupTime) : null);
+            statement.setTimestamp(3, Timestamp.valueOf(pickupTime));
             try (ResultSet row = statement.executeQuery()) {
                 row.next();
                 return row.getInt("order_id");
@@ -297,14 +293,9 @@ public class PostgresOrderRepository implements OrderRepository {
                 .setCustomerName(row.getString("first_name") + " " + row.getString("last_name"))
                 .setHandledBy(row.getInt("handled_by")) // NULL becomes 0
                 .setOrderDate(row.getTimestamp("order_date").toLocalDateTime().format(DATE_TIME))
-                .setStatus(OrderStatus.valueOf(row.getString("status").toUpperCase()))
-                .setDeliveryType(DeliveryType.valueOf(row.getString("delivery_type").toUpperCase()));
+                .setStatus(OrderStatus.valueOf(row.getString("status").toUpperCase()));
 
         // protobuf strings cannot be null, so optional columns are only set when present
-        String address = row.getString("delivery_address");
-        if (address != null) {
-            order.setDeliveryAddress(address);
-        }
         Timestamp pickup = row.getTimestamp("pickup_time");
         if (pickup != null) {
             order.setPickupTime(pickup.toLocalDateTime().format(PICKUP_TIME));
@@ -334,7 +325,7 @@ public class PostgresOrderRepository implements OrderRepository {
         return order.setTotal(total.doubleValue()).build();
     }
 
-    // The database stores "Pending", "Delivery"...; the proto enums are PENDING, DELIVERY...
+    // The database stores "Pending", "Accepted"...; the proto enum uses PENDING, ACCEPTED...
     private static String toDb(Enum<?> value) {
         String name = value.name();
         return name.charAt(0) + name.substring(1).toLowerCase();
