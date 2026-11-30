@@ -9,9 +9,35 @@
 
 <h3>Place an order (customer)</h3>
 <div>
-    <input placeholder="Customer name" @bind="customerName" />
-    <input placeholder="Product" @bind="productName" />
-    <input type="number" min="1" @bind="quantity" style="width:60px" />
+    <label>Customer id <input type="number" min="1" @bind="customerId" style="width:60px" /></label>
+    <label>
+        <select @bind="deliveryType">
+            <option>Pickup</option>
+            <option>Delivery</option>
+        </select>
+    </label>
+    @if (deliveryType == "Pickup")
+    {
+        <label>Pickup time <input type="datetime-local" @bind="pickupTime" /></label>
+    }
+    else
+    {
+        <input placeholder="Delivery address" @bind="deliveryAddress" style="width:250px" />
+    }
+</div>
+@foreach (var item in items)
+{
+    <div>
+        <label>Product id <input type="number" min="1" @bind="item.ProductId" style="width:60px" /></label>
+        <label>Qty <input type="number" min="1" @bind="item.Quantity" style="width:60px" /></label>
+        @if (items.Count > 1)
+        {
+            <button @onclick="() => items.Remove(item)">Remove</button>
+        }
+    </div>
+}
+<div>
+    <button @onclick="() => items.Add(new ItemInput())">+ Add product</button>
     <button @onclick="PlaceOrder">Place order</button>
 </div>
 
@@ -21,6 +47,10 @@
 }
 
 <h3>All orders (employee)</h3>
+<div>
+    <label>My employee id <input type="number" min="1" @bind="employeeId" style="width:60px" /></label>
+    <label>Decline reason <input @bind="declineReason" style="width:250px" /></label>
+</div>
 
 @if (orders == null)
 {
@@ -35,7 +65,8 @@ else
     <table border="1" cellpadding="6">
         <thead>
             <tr>
-                <th>Id</th><th>Customer</th><th>Product</th><th>Qty</th><th>Status</th><th>Created</th><th></th>
+                <th>Id</th><th>Customer</th><th>Products</th><th>Total</th><th>Delivery</th>
+                <th>Status</th><th>Ordered</th><th>Handled by</th><th></th>
             </tr>
         </thead>
         <tbody>
@@ -44,23 +75,34 @@ else
                 <tr>
                     <td>@o.Id</td>
                     <td>@o.CustomerName</td>
-                    <td>@o.ProductName</td>
-                    <td>@o.Quantity</td>
-                    <td>@o.Status</td>
-                    <td>@o.CreatedAt</td>
+                    <td>
+                        @foreach (var i in o.Items)
+                        {
+                            <div>@i.Quantity × @i.ProductName (@i.UnitPrice.ToString("0.00"))</div>
+                        }
+                    </td>
+                    <td>@o.Total.ToString("0.00")</td>
+                    <td>@(o.DeliveryType == "Pickup" ? $"Pickup {o.PickupTime}" : $"Delivery to {o.DeliveryAddress}")</td>
+                    <td>
+                        @o.Status
+                        @if (o.DeclineReason != null)
+                        {
+                            <div><small>@o.DeclineReason</small></div>
+                        }
+                    </td>
+                    <td>@o.OrderDate</td>
+                    <td>@o.HandledBy</td>
                     <td>
                         @if (o.Status == "Pending")
                         {
                             <button @onclick='() => SetStatus(o.Id, "Accepted")'>Accept</button>
                             <button @onclick='() => SetStatus(o.Id, "Declined")'>Decline</button>
+                            <button @onclick='() => SetStatus(o.Id, "Cancelled")'>Cancel</button>
                         }
                         else if (o.Status == "Accepted")
                         {
-                            <button @onclick='() => SetStatus(o.Id, "Ready")'>Ready for pickup</button>
-                        }
-                        else if (o.Status == "Ready")
-                        {
-                            <button @onclick='() => SetStatus(o.Id, "Collected")'>Collected</button>
+                            <button @onclick='() => SetStatus(o.Id, "Completed")'>Completed</button>
+                            <button @onclick='() => SetStatus(o.Id, "Cancelled")'>Cancel</button>
                         }
                     </td>
                 </tr>
@@ -70,10 +112,20 @@ else
 }
 
 @code {
+    private class ItemInput
+    {
+        public int ProductId { get; set; } = 1;
+        public int Quantity { get; set; } = 1;
+    }
+
     private List<OrderView>? orders;
-    private string customerName = "";
-    private string productName = "";
-    private int quantity = 1;
+    private int customerId = 1;
+    private string deliveryType = "Pickup";
+    private DateTime pickupTime = DateTime.Today.AddDays(1).AddHours(12);
+    private string deliveryAddress = "";
+    private readonly List<ItemInput> items = [new ItemInput()];
+    private int? employeeId;
+    private string declineReason = "";
     private string? message;
     private bool success;
     private readonly CancellationTokenSource cts = new();
@@ -118,13 +170,26 @@ else
 
     private async Task PlaceOrder()
     {
-        await Send(() => Http.PostAsJsonAsync("api/orders", new { customerName, productName, quantity }),
-            "Order placed");
+        var body = new
+        {
+            customerId,
+            deliveryType,
+            deliveryAddress = deliveryType == "Delivery" ? deliveryAddress : null,
+            pickupTime = deliveryType == "Pickup" ? pickupTime.ToString("yyyy-MM-dd HH:mm") : null,
+            items = items.Select(i => new { productId = i.ProductId, quantity = i.Quantity })
+        };
+        await Send(() => Http.PostAsJsonAsync("api/orders", body), "Order placed");
     }
 
     private async Task SetStatus(int id, string status)
     {
-        await Send(() => Http.PutAsJsonAsync($"api/orders/{id}/status", new { status }),
+        var body = new
+        {
+            status,
+            employeeId,
+            declineReason = status == "Declined" ? declineReason : null
+        };
+        await Send(() => Http.PutAsJsonAsync($"api/orders/{id}/status", body),
             $"Order {id} is now {status}");
     }
 
