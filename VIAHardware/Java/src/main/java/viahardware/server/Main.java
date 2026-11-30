@@ -2,19 +2,45 @@ package viahardware.server;
 
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
+import io.grpc.protobuf.services.ProtoReflectionService;
+import viahardware.server.database.DatabaseConfig;
+import viahardware.server.database.DatabaseConnection;
+import viahardware.server.database.OrderRepository;
+import viahardware.server.database.PostgresOrderRepository;
+
+import java.util.concurrent.TimeUnit;
 
 public class Main {
     public static void main(String[] args) throws Exception {
-        int port = 9090;
+        DatabaseConfig config = new DatabaseConfig();
 
+        // 1. Database: only checks the connection and that the tables exist (stops here with a clear error if not).
+        //    It never runs schema.sql - run that by hand when you want a fresh database.
+        DatabaseConnection database = new DatabaseConnection(config);
+        database.checkConnection();
+        OrderRepository orders = new PostgresOrderRepository(database);
+
+        // 2. gRPC server: the C# Web API connects to this port
+        int port = config.grpcPort();
         Server server = ServerBuilder.forPort(port)
-                .addService(new OrderServiceImpl())
+                .addService(new OrderServiceImpl(orders))
+                .addService(ProtoReflectionService.newInstance()) // lets Postman / grpcurl list the methods
                 .build()
                 .start();
 
         System.out.println("Java gRPC server listening on port " + port);
 
-        Runtime.getRuntime().addShutdownHook(new Thread(server::shutdown));
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            System.out.println("Shutting down gRPC server...");
+            server.shutdown();
+            try {
+                if (!server.awaitTermination(5, TimeUnit.SECONDS)) {
+                    server.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                server.shutdownNow();
+            }
+        }));
         server.awaitTermination();
     }
 }

@@ -7,34 +7,64 @@ option java_package = "viahardware.grpc";
 option csharp_namespace = "VIAHardware.Grpc";
 
 // The contract both servers agree on. Java implements it, C# calls it.
+// Matches the tables in Java/src/main/resources/schema.sql.
 service OrderService {
   rpc CreateOrder (CreateOrderRequest) returns (Order);
   rpc GetOrders (GetOrdersRequest) returns (OrderList);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
 }
 
+// Same values as the CHECK on orders.status in the database
 enum OrderStatus {
   PENDING = 0;
   ACCEPTED = 1;
   DECLINED = 2;
-  READY = 3;
-  COLLECTED = 4;
+  reserved 3; // was READY, the database has no such status
+  COMPLETED = 4;
   CANCELLED = 5;
 }
 
+// Same values as the CHECK on orders.delivery_type
+enum DeliveryType {
+  PICKUP = 0;
+  DELIVERY = 1;
+}
+
+// One row of order_item, plus the product name for display
+message OrderItem {
+  int32 product_id = 1;
+  string product_name = 2;
+  int32 quantity = 3;
+  double unit_price = 4;  // price at the moment the order was placed
+}
+
+// One row of orders, with its items
 message Order {
   int32 id = 1;
-  string customer_name = 2;
-  string product_name = 3;
-  int32 quantity = 4;
-  OrderStatus status = 5;
-  string created_at = 6;
+  int32 customer_id = 2;
+  string customer_name = 3;     // first + last name from customer
+  int32 handled_by = 4;         // employee_id, 0 = nobody yet
+  string order_date = 5;        // "yyyy-MM-dd HH:mm:ss"
+  OrderStatus status = 6;
+  DeliveryType delivery_type = 7;
+  string delivery_address = 8;  // only for DELIVERY
+  string pickup_time = 9;       // only for PICKUP, "yyyy-MM-dd HH:mm"
+  string decline_reason = 10;   // only when DECLINED
+  repeated OrderItem items = 11;
+  double total = 12;
+}
+
+message CreateOrderItem {
+  int32 product_id = 1;
+  int32 quantity = 2;
 }
 
 message CreateOrderRequest {
-  string customer_name = 1;
-  string product_name = 2;
-  int32 quantity = 3;
+  int32 customer_id = 1;
+  DeliveryType delivery_type = 2;
+  string delivery_address = 3;  // required for DELIVERY
+  string pickup_time = 4;       // required for PICKUP, "yyyy-MM-dd HH:mm"
+  repeated CreateOrderItem items = 5;
 }
 
 message GetOrdersRequest {}
@@ -46,4 +76,6 @@ message OrderList {
 message UpdateOrderStatusRequest {
   int32 id = 1;
   OrderStatus status = 2;
+  int32 employee_id = 3;        // who accepts/declines, 0 = not given
+  string decline_reason = 4;    // required when status is DECLINED
 }
