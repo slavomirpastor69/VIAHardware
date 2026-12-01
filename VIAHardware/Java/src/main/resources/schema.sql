@@ -31,7 +31,7 @@ CREATE TABLE customer
     customer_id   SERIAL PRIMARY KEY,
     first_name    VARCHAR(50)  NOT NULL,
     last_name     VARCHAR(50)  NOT NULL,
-    username       ARCHAR(100) NOT NULL UNIQUE,
+    username      VARCHAR(100) NOT NULL UNIQUE,
     password VARCHAR(100) NOT NULL,
     street        VARCHAR(100),
     city          VARCHAR(50),
@@ -47,7 +47,7 @@ CREATE TABLE employee
     first_name    VARCHAR(50)  NOT NULL,
     last_name     VARCHAR(50)  NOT NULL,
     username      VARCHAR(100) NOT NULL UNIQUE,
-    password_hash VARCHAR(100) NOT NULL,
+    password VARCHAR(100) NOT NULL
 );
 
 CREATE TABLE orders
