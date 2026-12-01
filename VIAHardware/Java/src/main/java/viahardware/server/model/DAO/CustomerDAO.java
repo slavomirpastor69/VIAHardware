@@ -22,52 +22,47 @@ public class CustomerDAO
     }
 
     public Customer createCustomer(Customer customer) throws SQLException {
-        String userSql = """
-            INSERT INTO customer
-            (first_name, last_name, username, password, street, postal_code, city, date_Of_Birth, gender, age)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """;
-
-        String customerSql = """
-            INSERT INTO customer
-            (customer_id)
-            VALUES (?)
-            """;
+        String sql = """
+        INSERT INTO customer
+        (first_name, last_name, username, password, street, postal_code, city, date_of_birth, gender, age)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        """;
 
         try (Connection connection = DatabaseConnection.getConnection()) {
             connection.setAutoCommit(false);
 
-            try (PreparedStatement userStatement = connection.prepareStatement(userSql, Statement.RETURN_GENERATED_KEYS);
-                PreparedStatement customerStatement = connection.prepareStatement(customerSql)) {
+            try (PreparedStatement statement =
+                connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
 
-                userStatement.setString(1, customer.getFirstName());
-                userStatement.setString(2, customer.getLastName());
-                userStatement.setObject(3, customer.getUsername());
-                userStatement.setString(4, customer.getPassword());
-                userStatement.setString(5, customer.getAddress().getStreet());
-                userStatement.setInt(6, customer.getAddress().getPostalCode());
-                userStatement.setString(7, customer.getAddress().getCity());
-                userStatement.setObject(8, customer.getDateOfBirth());
-                userStatement.setString(9, customer.getGender());
-                userStatement.setInt(10, customer.getAge());
+                statement.setString(1, customer.getFirstName());
+                statement.setString(2, customer.getLastName());
+                statement.setString(3, customer.getUsername());
+                statement.setString(4, customer.getPassword());
+                statement.setString(5, customer.getAddress().getStreet());
+                statement.setInt(6, customer.getAddress().getPostalCode());
+                statement.setString(7, customer.getAddress().getCity());
+                statement.setObject(8, customer.getDateOfBirth());
+                statement.setString(9, customer.getGender());
+                statement.setInt(10, customer.getAge());
 
-                userStatement.executeUpdate();
+                statement.executeUpdate();
 
-                try (ResultSet rs = userStatement.getGeneratedKeys()) {
+                try (ResultSet rs = statement.getGeneratedKeys()) {
                     if (rs.next()) {
-                        int generatedUserId = rs.getInt(1);
-                        customerStatement.setInt(1, generatedUserId);
-                        customerStatement.executeUpdate();
+                        int generatedCustomerId = rs.getInt(1);
+
+                        customer.setCustomerId(generatedCustomerId);
+
                         connection.commit();
-                        customer.setCustomerId(generatedUserId);
+
                         return customer;
                     }
                 }
 
                 connection.rollback();
-                throw new SQLException("Could not create customer: no generated user id returned.");
-            }
-            catch (Exception e) {
+                throw new SQLException("Could not create customer: no generated ID returned.");
+
+            } catch (SQLException e) {
                 connection.rollback();
                 throw e;
             }
