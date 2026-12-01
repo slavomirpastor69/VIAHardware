@@ -77,9 +77,10 @@ SELECT setval('category_category_id_seq', (SELECT MAX(category_id) FROM category
 SELECT setval('product_product_id_seq', (SELECT MAX(product_id) FROM product));
 
 -- password_hash values are placeholders, not real hashes
+-- Passwords are BCrypt hashes. Every test account logs in with: password123
 INSERT INTO customer (first_name, last_name, username, password, street, city, postal_code, date_of_birth, gender, age) VALUES
-    ('Anna', 'Nowak', 'AnnaNo', 'not-a-real-hash', 'Banegaardsgade 2', 'Horsens', '8700', '2000-01-01', 'Female', 26),
-    ('Jonas', 'Hansen', 'JonasHa', 'not-a-real-hash', 'Banegaardsgade 2', 'Horsens', '8700', '2000-01-01', 'Female', 26);
+    ('Anna', 'Nowak', 'AnnaNo', '$2a$10$0b4D1PgJU41cxvg.Wfi.gutSGIV2W6SlRRbnkw4J6ZHbrtrN2fb5y', 'Banegaardsgade 2', 'Horsens', '8700', '2000-01-01', 'Female', 26),
+    ('Jonas', 'Hansen', 'JonasHa', '$2a$10$qQdcB9/YsFaz7XwJCV2V.O0hRuVNmA4IXzTCqwjixxEeaCEgrDE0i', 'Banegaardsgade 2', 'Horsens', '8700', '2000-01-01', 'Female', 26);
 
 INSERT INTO employee (first_name, last_name, username, password) VALUES
-    ('Mette', 'Larsen', 'mette@viahardware.dk', 'not-a-real-hash');
+    ('Mette', 'Larsen', 'mette@viahardware.dk', '$2a$10$nF4UpuxzaTVZE2/hjzRcD.Sy7FA6Ge1wXY7RYQBsfNYSyBIw4H2ZO');

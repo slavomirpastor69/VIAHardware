@@ -29,6 +29,8 @@ public class Main {
         int port = config.grpcPort();
         Server server = ServerBuilder.forPort(port)
                 .addService(new OrderServiceImpl(orders, products))
+                .addService(new AuthServiceImpl())
+                .addService(new ProductServiceImpl())
                 .addService(ProtoReflectionService.newInstance()) // lets Postman / grpcurl list the methods
                 .build()
                 .start();

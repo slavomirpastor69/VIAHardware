@@ -1,84 +1,83 @@
-﻿@page "/register"
-@rendermode InteractiveServer
+@page "/register"
 @inject HttpClient Http
 
 <PageTitle>Register</PageTitle>
 
-<h1>VIAHardware</h1>
-<h2>Create an account</h2>
+@* Fields match the customer table. customer_id and age are filled in by the server. *@
+<div class="register-page">
+    <div class="register-card">
+        <h1 class="register-title">Create Account Form</h1>
+        <p class="register-subtitle">Complete your profile by filling in this account creation form.</p>
+        <hr class="register-line" />
 
-<div>
-    <label>First name</label>
-    <input @bind="firstName" />
+        <div class="register-grid">
+            <div class="register-field full">
+                <label>Name</label>
+                <div class="register-pair">
+                    <input class="register-input" placeholder="First" @bind="firstName" />
+                    <input class="register-input" placeholder="Last" @bind="lastName" />
+                </div>
+            </div>
+
+            <div class="register-field">
+                <label>Username</label>
+                <input class="register-input" @bind="username" autocomplete="username" />
+            </div>
+
+            <div class="register-field">
+                <label>Password</label>
+                <input class="register-input" type="password" @bind="password" autocomplete="new-password" />
+            </div>
+
+            <div class="register-field full">
+                <label>Street</label>
+                <input class="register-input" @bind="street" />
+            </div>
+
+            <div class="register-field">
+                <label>City</label>
+                <input class="register-input" @bind="city" />
+            </div>
+
+            <div class="register-field">
+                <label>Postal code</label>
+                <input class="register-input" @bind="postalCode" inputmode="numeric" />
+            </div>
+
+            <div class="register-field">
+                <label>Birthdate</label>
+                <input class="register-input" type="date" @bind="dateOfBirth" />
+            </div>
+
+            <div class="register-field">
+                <label>Gender</label>
+                <div class="register-radios">
+                    @foreach (string option in genders)
+                    {
+                        <label class="register-radio">
+                            <input type="radio" name="gender" checked="@(gender == option)" @onchange="() => gender = option" />
+                            @option
+                        </label>
+                    }
+                </div>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrEmpty(message))
+        {
+            <p class="register-message" style="color:@(success ? "green" : "#e50000")">@message</p>
+        }
+
+        <div class="register-actions">
+            <button class="register-button" @onclick="RegisterCustomer">Create account</button>
+            <a href="/">Back to log in</a>
+        </div>
+    </div>
 </div>
-
-<div>
-    <label>Last name</label>
-    <input @bind="lastName" />
-</div>
-
-<div>
-    <label>Username</label>
-    <input @bind="username" />
-</div>
-
-<div>
-    <label>Password</label>
-    <input type="password" @bind="password" />
-</div>
-
-<hr />
-
-<h3>Address</h3>
-
-<div>
-    <label>Street</label>
-    <input @bind="street" />
-</div>
-
-<div>
-    <label>City</label>
-    <input @bind="city" />
-</div>
-
-<div>
-    <label>Postal code</label>
-    <input @bind="postalCode" />
-</div>
-
-<hr />
-
-<h3>Personal information</h3>
-
-<div>
-    <label>Date of birth</label>
-    <input type="date" @bind="dateOfBirth" />
-</div>
-
-<div>
-    <label>Gender</label>
-    <select @bind="gender">
-        <option value="">-- Select gender --</option>
-        <option value="Male">Male</option>
-        <option value="Female">Female</option>
-        <option value="Other">Other</option>
-    </select>
-</div>
-
-<br />
-
-<button @onclick="RegisterCustomer">Register</button>
-
-@if (!string.IsNullOrEmpty(message))
-{
-    <p style="color:@(success ? "green" : "red")">@message</p>
-}
-
-<p>
-    <a href="/">Back to homepage</a>
-</p>
 
 @code {
+    private static readonly string[] genders = { "Male", "Female", "Other" };
+
     private string firstName = "";
     private string lastName = "";
     private string username = "";
