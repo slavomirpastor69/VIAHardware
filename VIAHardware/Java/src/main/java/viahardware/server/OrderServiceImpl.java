@@ -13,6 +13,13 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Optional;
 
+import io.grpc.Status;
+import io.grpc.stub.StreamObserver;
+import viahardware.grpc.CreateCustomerRequest;
+import viahardware.server.model.DAO.CustomerDAO;
+import viahardware.server.model.User.Address;
+import java.time.LocalDate;
+
 // Implements the service defined in store.proto.
 // Checks the request, then lets the OrderRepository talk to PostgreSQL.
 public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
@@ -20,6 +27,7 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
     private static final DateTimeFormatter PICKUP_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final OrderRepository repository;
+    private final CustomerDAO customerDAO = CustomerDAO.getInstance();
 
     public OrderServiceImpl(OrderRepository repository) {
         this.repository = repository;
@@ -137,5 +145,49 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
             status = Status.INTERNAL;
         }
         responseObserver.onError(status.withDescription(e.getMessage()).asRuntimeException());
+    }
+
+    @Override
+    public void createCustomer(CreateCustomerRequest request, StreamObserver<viahardware.grpc.Customer> responseObserver) {
+        try {
+            Address address = new Address(
+                request.getAddress().getStreet(),
+                request.getAddress().getCity(),
+                Integer.parseInt(request.getAddress().getPostalCode())
+            );
+
+            LocalDate dateOfBirth = LocalDate.parse(request.getDateOfBirth());
+
+            viahardware.server.model.User.Customer customer =
+                new viahardware.server.model.User.Customer(
+                    request.getFirstName(),
+                    request.getLastName(),
+                    request.getUsername(),
+                    request.getPassword(),
+                    address,
+                    dateOfBirth,
+                    request.getGender()
+                );
+
+            viahardware.server.model.User.Customer createdCustomer =
+                customerDAO.createCustomer(customer);
+
+            viahardware.grpc.Customer grpcCustomer = viahardware.grpc.Customer.newBuilder()
+                .setId(createdCustomer.getCustomerId())
+                .setFirstName(createdCustomer.getFirstName())
+                .setLastName(createdCustomer.getLastName())
+                .setUsername(createdCustomer.getUsername())
+                .build();
+
+            responseObserver.onNext(grpcCustomer);
+            responseObserver.onCompleted();
+
+        } catch (Exception e) {
+            responseObserver.onError(
+                Status.INTERNAL
+                    .withDescription("Could not register customer: " + e.getMessage())
+                    .asRuntimeException()
+            );
+        }
     }
 }
