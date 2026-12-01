@@ -25,7 +25,7 @@ public class CustomerDAO
         String userSql = """
             INSERT INTO customer
             (first_name, last_name, username, password, street, postal_code, city, date_Of_Birth, gender, age)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """;
 
         String customerSql = """

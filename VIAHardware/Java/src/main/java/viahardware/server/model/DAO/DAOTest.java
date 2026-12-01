@@ -1,5 +1,7 @@
 package viahardware.server.model.DAO;
 
+import viahardware.server.database.DatabaseConfig;
+import viahardware.server.database.DatabaseConnection;
 import viahardware.server.model.User.Address;
 import viahardware.server.model.User.Customer;
 
@@ -12,6 +14,12 @@ public class DAOTest
     {
         try
         {
+            DatabaseConfig config = new DatabaseConfig();
+
+            DatabaseConnection database = DatabaseConnection.getInstance(config);
+
+            database.checkConnection();
+
             CustomerDAO customerDAO = CustomerDAO.getInstance();
 
             String firstName="Test";
