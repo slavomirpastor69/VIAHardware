@@ -69,4 +69,18 @@ public class CustomerDAO
         }
     }
 
+    public boolean usernameExists(String username) throws SQLException {
+        String sql = "SELECT 1 FROM customer WHERE username = ?";
+
+        try (Connection connection = DatabaseConnection.getConnection();
+            PreparedStatement statement = connection.prepareStatement(sql)) {
+
+            statement.setString(1, username);
+
+            try (ResultSet rs = statement.executeQuery()) {
+                return rs.next();
+            }
+        }
+    }
+
 }

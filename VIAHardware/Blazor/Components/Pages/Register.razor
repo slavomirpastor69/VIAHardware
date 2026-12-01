@@ -1,0 +1,160 @@
+﻿@page "/register"
+@rendermode InteractiveServer
+@inject HttpClient Http
+
+<PageTitle>Register</PageTitle>
+
+<h1>VIAHardware</h1>
+<h2>Create an account</h2>
+
+<div>
+    <label>First name</label>
+    <input @bind="firstName" />
+</div>
+
+<div>
+    <label>Last name</label>
+    <input @bind="lastName" />
+</div>
+
+<div>
+    <label>Username</label>
+    <input @bind="username" />
+</div>
+
+<div>
+    <label>Password</label>
+    <input type="password" @bind="password" />
+</div>
+
+<hr />
+
+<h3>Address</h3>
+
+<div>
+    <label>Street</label>
+    <input @bind="street" />
+</div>
+
+<div>
+    <label>City</label>
+    <input @bind="city" />
+</div>
+
+<div>
+    <label>Postal code</label>
+    <input @bind="postalCode" />
+</div>
+
+<hr />
+
+<h3>Personal information</h3>
+
+<div>
+    <label>Date of birth</label>
+    <input type="date" @bind="dateOfBirth" />
+</div>
+
+<div>
+    <label>Gender</label>
+    <select @bind="gender">
+        <option value="">-- Select gender --</option>
+        <option value="Male">Male</option>
+        <option value="Female">Female</option>
+        <option value="Other">Other</option>
+    </select>
+</div>
+
+<br />
+
+<button @onclick="RegisterCustomer">Register</button>
+
+@if (!string.IsNullOrEmpty(message))
+{
+    <p style="color:@(success ? "green" : "red")">@message</p>
+}
+
+<p>
+    <a href="/">Back to homepage</a>
+</p>
+
+@code {
+    private string firstName = "";
+    private string lastName = "";
+    private string username = "";
+    private string password = "";
+
+    private string street = "";
+    private string city = "";
+    private string postalCode = "";
+
+    private DateTime dateOfBirth = DateTime.Today;
+    private string gender = "";
+
+    private string? message;
+    private bool success;
+
+    private async Task RegisterCustomer()
+    {
+        if (string.IsNullOrWhiteSpace(firstName) ||
+            string.IsNullOrWhiteSpace(lastName) ||
+            string.IsNullOrWhiteSpace(username) ||
+            string.IsNullOrWhiteSpace(password) ||
+            string.IsNullOrWhiteSpace(street) ||
+            string.IsNullOrWhiteSpace(city) ||
+            string.IsNullOrWhiteSpace(postalCode) ||
+            dateOfBirth == default ||
+            string.IsNullOrWhiteSpace(gender))
+        {
+            success = false;
+            message = "Please fill in all fields.";
+            return;
+        }
+
+        var request = new
+        {
+            firstName,
+            lastName,
+            username,
+            password,
+            street,
+            city,
+            postalCode,
+            dateOfBirth = dateOfBirth.ToString("yyyy-MM-dd"),
+            gender
+        };
+
+        try
+        {
+            HttpResponseMessage response =
+                await Http.PostAsJsonAsync("api/customers", request);
+
+            if (response.IsSuccessStatusCode)
+            {
+                success = true;
+                message = "Registration successful!";
+
+                // Clear the form
+                firstName = "";
+                lastName = "";
+                username = "";
+                password = "";
+                street = "";
+                city = "";
+                postalCode = "";
+                dateOfBirth = DateTime.Today;
+                gender = "";
+            }
+            else
+            {
+                success = false;
+                message = await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            success = false;
+            message = "Could not connect to the Web API: " + e.Message;
+        }
+    }
+}

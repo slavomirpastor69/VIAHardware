@@ -169,6 +169,10 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
                     request.getGender()
                 );
 
+            if (customerDAO.usernameExists(request.getUsername())) {
+                throw new RuntimeException("Username already exists");
+            }
+
             viahardware.server.model.User.Customer createdCustomer =
                 customerDAO.createCustomer(customer);
 
