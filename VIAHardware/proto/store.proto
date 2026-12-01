@@ -13,6 +13,8 @@ service OrderService {
   rpc GetOrders (GetOrdersRequest) returns (OrderList);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
   rpc CreateCustomer (CreateCustomerRequest) returns (Customer);
+  rpc GetProducts (GetProductsRequest) returns (ProductList);
+  rpc GetProduct (GetProductRequest) returns (Product);
 }
 
 // Same values as the CHECK on orders.status in the database
@@ -94,4 +96,29 @@ message Customer {
   string first_name = 2;
   string last_name = 3;
   string username = 4;
+}
+
+// One row of product
+message Product {
+  int32 id = 1;
+  int32 category_id = 2;
+  string name = 3;
+  string brand = 4;
+  string description = 5;       // "" when empty in the database
+  string image_url = 6;         // "" when empty in the database
+  double price = 7;
+  int32 stock = 8;
+  int32 reserved = 9;           // reserved by open orders, stock - reserved can still be bought
+}
+
+message GetProductsRequest {
+  int32 category_id = 1;        // 0 = all categories
+}
+
+message ProductList {
+  repeated Product products = 1;
+}
+
+message GetProductRequest {
+  int32 id = 1;
 }

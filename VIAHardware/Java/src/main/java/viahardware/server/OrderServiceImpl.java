@@ -7,6 +7,7 @@ import viahardware.server.database.BusinessRuleException;
 import viahardware.server.database.DataAccessException;
 import viahardware.server.database.NotFoundException;
 import viahardware.server.database.OrderRepository;
+import viahardware.server.database.ProductRepository;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -27,10 +28,12 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
     private static final DateTimeFormatter PICKUP_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final OrderRepository repository;
+    private final ProductRepository productRepository;
     private final CustomerDAO customerDAO = CustomerDAO.getInstance();
 
-    public OrderServiceImpl(OrderRepository repository) {
+    public OrderServiceImpl(OrderRepository repository, ProductRepository productRepository) {
         this.repository = repository;
+        this.productRepository = productRepository;
     }
 
     @Override
@@ -105,6 +108,33 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
             System.out.println("Order " + updated.getId() + ": " + from + " -> " + to);
 
             responseObserver.onNext(updated);
+            responseObserver.onCompleted();
+        } catch (RuntimeException e) {
+            sendError(responseObserver, e);
+        }
+    }
+
+    @Override
+    public void getProducts(GetProductsRequest request, StreamObserver<ProductList> responseObserver) {
+        try {
+            ProductList list = ProductList.newBuilder()
+                    .addAllProducts(productRepository.findAll(request.getCategoryId()))
+                    .build();
+
+            responseObserver.onNext(list);
+            responseObserver.onCompleted();
+        } catch (RuntimeException e) {
+            sendError(responseObserver, e);
+        }
+    }
+
+    @Override
+    public void getProduct(GetProductRequest request, StreamObserver<Product> responseObserver) {
+        try {
+            Product product = productRepository.findById(request.getId())
+                    .orElseThrow(() -> new NotFoundException("Product " + request.getId() + " does not exist"));
+
+            responseObserver.onNext(product);
             responseObserver.onCompleted();
         } catch (RuntimeException e) {
             sendError(responseObserver, e);
