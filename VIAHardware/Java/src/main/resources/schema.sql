@@ -31,18 +31,14 @@ CREATE TABLE customer
     customer_id   SERIAL PRIMARY KEY,
     first_name    VARCHAR(50)  NOT NULL,
     last_name     VARCHAR(50)  NOT NULL,
-    email         VARCHAR(100) NOT NULL UNIQUE,
-    password_hash VARCHAR(100) NOT NULL,
-    phone         VARCHAR(20),
+    username       ARCHAR(100) NOT NULL UNIQUE,
+    password VARCHAR(100) NOT NULL,
     street        VARCHAR(100),
-    postal_code   VARCHAR(10),
     city          VARCHAR(50),
-    CONSTRAINT customer_email_format CHECK (email LIKE '%_@_%._%'),
-    CONSTRAINT customer_phone_format CHECK (phone IS NULL OR phone ~ '^\+?[0-9 ]{8,20}$'),
-    CONSTRAINT customer_full_address CHECK (
-        (street IS NULL AND postal_code IS NULL AND city IS NULL)
-            OR (street IS NOT NULL AND postal_code IS NOT NULL AND city IS NOT NULL)
-        )
+    postal_code   VARCHAR(10),
+    date_of_birth DATE,
+    gender        VARCHAR(20),
+    age           INT
 );
 
 CREATE TABLE employee
@@ -50,9 +46,8 @@ CREATE TABLE employee
     employee_id   SERIAL PRIMARY KEY,
     first_name    VARCHAR(50)  NOT NULL,
     last_name     VARCHAR(50)  NOT NULL,
-    email         VARCHAR(100) NOT NULL UNIQUE,
+    username      VARCHAR(100) NOT NULL UNIQUE,
     password_hash VARCHAR(100) NOT NULL,
-    CONSTRAINT employee_email_format CHECK (email LIKE '%_@_%._%')
 );
 
 CREATE TABLE orders

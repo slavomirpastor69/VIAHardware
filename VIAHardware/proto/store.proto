@@ -12,6 +12,7 @@ service OrderService {
   rpc CreateOrder (CreateOrderRequest) returns (Order);
   rpc GetOrders (GetOrdersRequest) returns (OrderList);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
+  rpc CreateCustomer (CreateCustomerRequest) returns (Customer);
 }
 
 // Same values as the CHECK on orders.status in the database
@@ -70,4 +71,24 @@ message UpdateOrderStatusRequest {
   OrderStatus status = 2;
   int32 employee_id = 3;        // who accepts/declines, 0 = not given
   string decline_reason = 4;    // required when status is DECLINED
+}
+
+message CreateCustomerRequest {
+  string first_name = 1;
+  string last_name = 2;
+  string username = 3;
+  string password = 4;
+  Address address = 5;
+  string date_of_birth = 6;
+  string gender = 7;
+}
+
+message CreateCustomerRequest {
+  string first_name = 1;
+  string last_name = 2;
+  string username = 3;
+  string password = 4;
+  Address address = 5;
+  string date_of_birth = 6;
+  string gender = 7;
 }

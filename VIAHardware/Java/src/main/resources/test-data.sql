@@ -12,9 +12,9 @@ INSERT INTO product (category_id, name, brand, description, price, stock) VALUES
     (2, 'USB-C Hub 7-in-1', 'Anker', 'HDMI, USB-A, SD', 299.00, 10);
 
 -- password_hash values are placeholders, not real hashes
-INSERT INTO customer (first_name, last_name, email, password_hash, phone, street, postal_code, city) VALUES
-    ('Anna', 'Nowak', 'anna@example.com', 'not-a-real-hash', '+45 12345678', 'Banegaardsgade 2', '8700', 'Horsens'),
-    ('Jonas', 'Hansen', 'jonas@example.com', 'not-a-real-hash', NULL, NULL, NULL, NULL);
+INSERT INTO customer (first_name, last_name, user, password, street, city, postal_code, date_of_birth, gender, age) VALUES
+    ('Anna', 'Nowak', 'AnnaNo', 'not-a-real-hash', 'Banegaardsgade 2', 'Horsens', '8700', "2000-01-01", "Female", 26),
+    ('Jonas', 'Hansen', 'JonasHa', 'not-a-real-hash', 'Banegaardsgade 2', 'Horsens', '8700', "2000-01-01", "Female", 26);
 
 INSERT INTO employee (first_name, last_name, email, password_hash) VALUES
     ('Mette', 'Larsen', 'mette@viahardware.dk', 'not-a-real-hash');
