@@ -37,7 +37,7 @@ public class DatabaseConfig {
     }
 
     public String password() {
-        return get("DB_PASSWORD", "db.password", "postgres");
+        return get("DB_PASSWORD", "db.password", "325689");
     }
 
     public int grpcPort() {
