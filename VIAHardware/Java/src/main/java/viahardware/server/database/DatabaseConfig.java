@@ -12,7 +12,7 @@ public class DatabaseConfig {
     private final Properties props = new Properties();
 
     public DatabaseConfig() {
-        try (InputStream in = getClass().getResourceAsStream("/db.properties")) {
+        try (InputStream in = getClass().getResourceAsStream("/db.example.properties")) {
             if (in != null) {
                 props.load(in);
             } else {
@@ -37,7 +37,7 @@ public class DatabaseConfig {
     }
 
     public String password() {
-        return get("DB_PASSWORD", "db.password", "postgres");
+        return get("DB_PASSWORD", "db.password", "325689");
     }
 
     public int grpcPort() {

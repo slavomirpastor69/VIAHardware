@@ -16,8 +16,10 @@ public class Main {
 
         // 1. Database: only checks the connection and that the tables exist (stops here with a clear error if not).
         //    It never runs schema.sql - run that by hand when you want a fresh database.
-        DatabaseConnection database = new DatabaseConnection(config);
+        DatabaseConnection database = DatabaseConnection.getInstance(config);
+
         database.checkConnection();
+
         OrderRepository orders = new PostgresOrderRepository(database);
 
         // 2. gRPC server: the C# Web API connects to this port
@@ -42,5 +44,7 @@ public class Main {
             }
         }));
         server.awaitTermination();
+
+
     }
 }
