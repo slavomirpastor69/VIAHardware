@@ -14,7 +14,7 @@ public class DatabaseConnection {
 
     private static DatabaseConnection instance;
 
-    private final DatabaseConfig config;
+    private static DatabaseConfig config;
 
     // Private constructor prevents other classes from creating instances
     private DatabaseConnection(DatabaseConfig config) {
@@ -31,7 +31,7 @@ public class DatabaseConnection {
     }
 
     // Creates a new JDBC connection whenever called
-    public Connection getConnection() throws SQLException {
+    public static Connection getConnection() throws SQLException {
         Connection connection = DriverManager.getConnection(
             config.url(),
             config.user(),

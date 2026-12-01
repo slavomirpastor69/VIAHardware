@@ -12,7 +12,7 @@ public class DatabaseConfig {
     private final Properties props = new Properties();
 
     public DatabaseConfig() {
-        try (InputStream in = getClass().getResourceAsStream("/db.example.properties")) {
+        try (InputStream in = getClass().getResourceAsStream("/db.properties")) {
             if (in != null) {
                 props.load(in);
             } else {
