@@ -1,0 +1,70 @@
+@inject HttpClient Http
+
+@* Customer: place a click & collect order. Shown on the Shop tab when Features:Ordering is true. *@
+
+<h3>Place a click &amp; collect order</h3>
+
+<div>
+    <label>Pickup time <input type="datetime-local" @bind="pickupTime" /></label>
+</div>
+
+@foreach (var item in items)
+{
+    <div>
+        <label>Product id <input type="number" min="1" @bind="item.ProductId" style="width:60px" /></label>
+        <label>Qty <input type="number" min="1" @bind="item.Quantity" style="width:60px" /></label>
+        @if (items.Count > 1)
+        {
+            <button @onclick="() => items.Remove(item)">Remove</button>
+        }
+    </div>
+}
+
+<div>
+    <button @onclick="() => items.Add(new ItemInput())">+ Add product</button>
+    <button @onclick="PlaceOrder">Place order</button>
+</div>
+
+@if (message != null)
+{
+    <p style="color:@(success ? "green" : "red")">@message</p>
+}
+
+@code {
+    // The logged-in customer, passed in by the page
+    [Parameter, EditorRequired]
+    public int CustomerId { get; set; }
+
+    private class ItemInput
+    {
+        public int ProductId { get; set; } = 1;
+        public int Quantity { get; set; } = 1;
+    }
+
+    private DateTime pickupTime = DateTime.Today.AddDays(1).AddHours(12);
+    private readonly List<ItemInput> items = [new ItemInput()];
+    private string? message;
+    private bool success;
+
+    private async Task PlaceOrder()
+    {
+        var body = new
+        {
+            customerId = CustomerId,
+            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm"),
+            items = items.Select(i => new { productId = i.ProductId, quantity = i.Quantity })
+        };
+
+        try
+        {
+            HttpResponseMessage response = await Http.PostAsJsonAsync("api/orders", body);
+            success = response.IsSuccessStatusCode;
+            message = success ? "Order placed" : await response.Content.ReadAsStringAsync();
+        }
+        catch (HttpRequestException e)
+        {
+            success = false;
+            message = "Web API is not reachable: " + e.Message;
+        }
+    }
+}

@@ -48,6 +48,12 @@
       <artifactId>postgresql</artifactId>
       <version>42.7.4</version>
     </dependency>
+    <!-- BCrypt password hashing for register and login -->
+    <dependency>
+      <groupId>org.mindrot</groupId>
+      <artifactId>jbcrypt</artifactId>
+      <version>0.4</version>
+    </dependency>
     <!-- needed by the generated gRPC code on Java 9+ -->
     <dependency>
       <groupId>org.apache.tomcat</groupId>

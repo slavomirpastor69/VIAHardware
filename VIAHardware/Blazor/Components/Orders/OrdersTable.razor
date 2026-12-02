@@ -1,34 +1,14 @@
-@page "/"
-@rendermode InteractiveServer
 @implements IDisposable
 @inject HttpClient Http
 
-<PageTitle>Orders</PageTitle>
+@* Employee: orders with Accept / Decline / Completed.
+   Mode picks what is shown:
+     All           every order
+     Today         orders placed today
+     PickupDates   every order, grouped under its pickup date (earliest first) *@
 
-<h1>VIAHardware – PoC</h1>
-
-<h3>Place a click &amp; collect order (customer)</h3>
-
-<a href="/register">Create an account</a>
-
-<div>
-    <label>Customer id <input type="number" min="1" @bind="customerId" style="width:60px" /></label>
-    <label>Pickup time <input type="datetime-local" @bind="pickupTime" /></label>
-</div>
-@foreach (var item in items)
-{
-    <div>
-        <label>Product id <input type="number" min="1" @bind="item.ProductId" style="width:60px" /></label>
-        <label>Qty <input type="number" min="1" @bind="item.Quantity" style="width:60px" /></label>
-        @if (items.Count > 1)
-        {
-            <button @onclick="() => items.Remove(item)">Remove</button>
-        }
-    </div>
-}
-<div>
-    <button @onclick="() => items.Add(new ItemInput())">+ Add product</button>
-    <button @onclick="PlaceOrder">Place order</button>
+<div class="orders-toolbar">
+    <label>Decline reason <input @bind="declineReason" /></label>
 </div>
 
 @if (message != null)
@@ -36,23 +16,65 @@
     <p style="color:@(success ? "green" : "red")">@message</p>
 }
 
-<h3>All orders (employee)</h3>
-<div>
-    <label>My employee id <input type="number" min="1" @bind="employeeId" style="width:60px" /></label>
-    <label>Decline reason <input @bind="declineReason" style="width:250px" /></label>
-</div>
-
 @if (orders == null)
 {
     <p>Loading...</p>
 }
-else if (orders.Count == 0)
+else if (Mode == OrdersMode.PickupDates)
 {
-    <p>No orders yet.</p>
+    var groups = orders
+        .GroupBy(o => DatePart(o.PickupTime) ?? "No pickup date")
+        .OrderBy(g => g.Key);
+
+    @if (!groups.Any())
+    {
+        <p>No orders.</p>
+    }
+    @foreach (var group in groups)
+    {
+        <h3 class="pickup-date">@group.Key</h3>
+        @Table(group.OrderBy(o => o.PickupTime))
+    }
 }
 else
 {
-    <table border="1" cellpadding="6">
+    var shown = Mode == OrdersMode.Today
+        ? orders.Where(o => DatePart(o.OrderDate) == Today).ToList()
+        : orders;
+
+    @if (shown.Count == 0)
+    {
+        <p>No orders.</p>
+    }
+    else
+    {
+        @Table(shown)
+    }
+}
+
+@code {
+    public enum OrdersMode { All, Today, PickupDates }
+
+    // The logged-in employee, passed in by the page
+    [Parameter, EditorRequired]
+    public int EmployeeId { get; set; }
+
+    [Parameter]
+    public OrdersMode Mode { get; set; } = OrdersMode.All;
+
+    private List<OrderView>? orders;
+    private string declineReason = "";
+    private string? message;
+    private bool success;
+    private readonly CancellationTokenSource cts = new();
+
+    private static string Today => DateTime.Today.ToString("yyyy-MM-dd");
+
+    // "2026-12-01 14:30" -> "2026-12-01"
+    private static string? DatePart(string? dateTime) =>
+        string.IsNullOrEmpty(dateTime) || dateTime.Length < 10 ? null : dateTime[..10];
+
+    private RenderFragment Table(IEnumerable<OrderView> rows) => @<table class="orders-table">
         <thead>
             <tr>
                 <th>Id</th><th>Customer</th><th>Products</th><th>Total</th><th>Pickup</th>
@@ -60,7 +82,7 @@ else
             </tr>
         </thead>
         <tbody>
-            @foreach (var o in orders)
+            @foreach (var o in rows)
             {
                 <tr>
                     <td>@o.Id</td>
@@ -87,7 +109,6 @@ else
                         {
                             <button @onclick='() => SetStatus(o.Id, "Accepted")'>Accept</button>
                             <button @onclick='() => SetStatus(o.Id, "Declined")'>Decline</button>
-                            <button @onclick='() => SetStatus(o.Id, "Cancelled")'>Cancel (customer)</button>
                         }
                         else if (o.Status == "Accepted")
                         {
@@ -97,25 +118,7 @@ else
                 </tr>
             }
         </tbody>
-    </table>
-}
-
-@code {
-    private class ItemInput
-    {
-        public int ProductId { get; set; } = 1;
-        public int Quantity { get; set; } = 1;
-    }
-
-    private List<OrderView>? orders;
-    private int customerId = 1;
-    private DateTime pickupTime = DateTime.Today.AddDays(1).AddHours(12);
-    private readonly List<ItemInput> items = [new ItemInput()];
-    private int? employeeId;
-    private string declineReason = "";
-    private string? message;
-    private bool success;
-    private readonly CancellationTokenSource cts = new();
+    </table>;
 
     protected override async Task OnInitializedAsync()
     {
@@ -155,38 +158,21 @@ else
         }
     }
 
-    private async Task PlaceOrder()
-    {
-        var body = new
-        {
-            customerId,
-            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm"),
-            items = items.Select(i => new { productId = i.ProductId, quantity = i.Quantity })
-        };
-        await Send(() => Http.PostAsJsonAsync("api/orders", body), "Order placed");
-    }
-
     private async Task SetStatus(int id, string status)
     {
         var body = new
         {
             status,
-            employeeId,
+            employeeId = EmployeeId,
             declineReason = status == "Declined" ? declineReason : null
         };
-        await Send(() => Http.PutAsJsonAsync($"api/orders/{id}/status", body),
-            $"Order {id} is now {status}");
-    }
 
-    // Sends a request, shows success or the error text from the Web API, then reloads the list
-    private async Task Send(Func<Task<HttpResponseMessage>> request, string okMessage)
-    {
         try
         {
-            HttpResponseMessage response = await request();
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"api/orders/{id}/status", body);
             if (response.IsSuccessStatusCode)
             {
-                Show(true, okMessage);
+                Show(true, $"Order {id} is now {status}");
                 await LoadOrders();
             }
             else

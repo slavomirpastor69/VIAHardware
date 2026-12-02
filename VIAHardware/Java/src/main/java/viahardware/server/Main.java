@@ -7,6 +7,8 @@ import viahardware.server.database.DatabaseConfig;
 import viahardware.server.database.DatabaseConnection;
 import viahardware.server.database.OrderRepository;
 import viahardware.server.database.PostgresOrderRepository;
+import viahardware.server.database.PostgresProductRepository;
+import viahardware.server.database.ProductRepository;
 
 import java.util.concurrent.TimeUnit;
 
@@ -21,11 +23,14 @@ public class Main {
         database.checkConnection();
 
         OrderRepository orders = new PostgresOrderRepository(database);
+        ProductRepository products = new PostgresProductRepository(database);
 
         // 2. gRPC server: the C# Web API connects to this port
         int port = config.grpcPort();
         Server server = ServerBuilder.forPort(port)
                 .addService(new OrderServiceImpl(orders))
+                .addService(new AuthServiceImpl())
+                .addService(new ProductServiceImpl(products))
                 .addService(ProtoReflectionService.newInstance()) // lets Postman / grpcurl list the methods
                 .build()
                 .start();

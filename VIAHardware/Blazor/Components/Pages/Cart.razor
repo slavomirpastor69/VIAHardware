@@ -1,0 +1,16 @@
+@page "/cart"
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+@* Empty for now: only the navbar tab is needed *@
+
+@code {
+    protected override void OnInitialized()
+    {
+        // Only logged-in users can see this page
+        if (!Auth.IsLoggedIn)
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+}

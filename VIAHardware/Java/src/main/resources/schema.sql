@@ -26,6 +26,18 @@ CREATE TABLE product
     CONSTRAINT product_reserved_valid CHECK (reserved >= 0 AND reserved <= stock)
 );
 
+-- Detailed specification of a product: one row per line (name + value)
+CREATE TABLE product_specification
+(
+    product_id INT          NOT NULL REFERENCES product (product_id) ON DELETE CASCADE,
+    position   INT          NOT NULL, -- order the rows are shown in on the details page
+    name       VARCHAR(50)  NOT NULL, -- e.g. 'Screen size'
+    value      VARCHAR(200) NOT NULL, -- e.g. '27 inch'
+    PRIMARY KEY (product_id, position),
+    CONSTRAINT spec_name_not_blank CHECK (TRIM(name) <> ''),
+    CONSTRAINT spec_value_not_blank CHECK (TRIM(value) <> '')
+);
+
 CREATE TABLE customer
 (
     customer_id   SERIAL PRIMARY KEY,

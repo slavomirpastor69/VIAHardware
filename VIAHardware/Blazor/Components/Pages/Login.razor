@@ -1,0 +1,110 @@
+@page "/"
+@inject HttpClient Http
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+<PageTitle>Log in</PageTitle>
+
+<div class="login-page">
+    <h1 class="login-title">VIAHardware</h1>
+
+    <div class="login-card">
+        <div class="login-icon">
+            <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="white" stroke-width="1.8"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1" />
+            </svg>
+        </div>
+
+        <h2 class="login-heading">Sign In</h2>
+
+        <EditForm Model="form" OnSubmit="LogIn">
+            <InputText class="login-input" placeholder="Username" @bind-Value="form.Username" autocomplete="username" />
+            <InputText class="login-input" type="password" placeholder="Password" @bind-Value="form.Password" autocomplete="current-password" />
+
+            <button type="submit" class="login-button" disabled="@busy">
+                @(busy ? "Logging in..." : "Login")
+            </button>
+
+            <div class="login-options">
+                <label class="login-remember">
+                    <InputCheckbox @bind-Value="form.RememberMe" />
+                    Remember Me
+                </label>
+                <a href="register">Create an account</a>
+            </div>
+        </EditForm>
+
+        @if (error != null)
+        {
+            <p class="login-error">@error</p>
+        }
+    </div>
+</div>
+
+@code {
+    private class LoginForm
+    {
+        public string Username { get; set; } = "";
+        public string Password { get; set; } = "";
+        public bool RememberMe { get; set; }
+    }
+
+    private readonly LoginForm form = new();
+    private string? error;
+    private bool busy;
+
+    protected override void OnInitialized()
+    {
+        // Already logged in: go straight to your own tab
+        if (Auth.IsLoggedIn)
+        {
+            GoToStartPage();
+        }
+    }
+
+    private async Task LogIn()
+    {
+        if (string.IsNullOrWhiteSpace(form.Username) || string.IsNullOrWhiteSpace(form.Password))
+        {
+            error = "Enter your username and password.";
+            return;
+        }
+
+        busy = true;
+        error = null;
+
+        try
+        {
+            HttpResponseMessage response = await Http.PostAsJsonAsync("api/auth/login",
+                new { username = form.Username, password = form.Password });
+
+            if (response.IsSuccessStatusCode)
+            {
+                LoggedInUser? user = await response.Content.ReadFromJsonAsync<LoggedInUser>();
+                Auth.LogIn(user!);
+                GoToStartPage();
+            }
+            else
+            {
+                // e.g. "Wrong username or password" from the Java server
+                error = await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Could not connect to the Web API: " + e.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    // Customers go to the shop, employees to the orders
+    private void GoToStartPage()
+    {
+        Nav.NavigateTo(Auth.IsEmployee ? "employee" : "customer");
+    }
+}

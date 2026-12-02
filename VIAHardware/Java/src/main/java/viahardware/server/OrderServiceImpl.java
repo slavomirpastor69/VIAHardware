@@ -19,6 +19,7 @@ import viahardware.grpc.CreateCustomerRequest;
 import viahardware.server.model.DAO.CustomerDAO;
 import viahardware.server.model.User.Address;
 import java.time.LocalDate;
+import org.mindrot.jbcrypt.BCrypt;
 
 // Implements the service defined in store.proto.
 // Checks the request, then lets the OrderRepository talk to PostgreSQL.
@@ -163,7 +164,7 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
                     request.getFirstName(),
                     request.getLastName(),
                     request.getUsername(),
-                    request.getPassword(),
+                    BCrypt.hashpw(request.getPassword(), BCrypt.gensalt()), // only the hash is saved
                     address,
                     dateOfBirth,
                     request.getGender()
