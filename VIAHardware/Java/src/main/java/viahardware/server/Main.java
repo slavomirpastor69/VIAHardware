@@ -28,9 +28,9 @@ public class Main {
         // 2. gRPC server: the C# Web API connects to this port
         int port = config.grpcPort();
         Server server = ServerBuilder.forPort(port)
-                .addService(new OrderServiceImpl(orders, products))
+                .addService(new OrderServiceImpl(orders))
                 .addService(new AuthServiceImpl())
-                .addService(new ProductServiceImpl())
+                .addService(new ProductServiceImpl(products))
                 .addService(ProtoReflectionService.newInstance()) // lets Postman / grpcurl list the methods
                 .build()
                 .start();

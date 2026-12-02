@@ -13,6 +13,9 @@ builder.Services.AddScoped<AuthState>();
 // Product categories for the menu, loaded once per browser tab
 builder.Services.AddScoped<CategoryStore>();
 
+// Products for the category and product pages
+builder.Services.AddScoped<ProductStore>();
+
 // HttpClient that points at the C# Web API
 builder.Services.AddScoped(sp => new HttpClient
 {

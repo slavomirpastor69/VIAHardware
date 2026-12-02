@@ -13,8 +13,6 @@ service OrderService {
   rpc GetOrders (GetOrdersRequest) returns (OrderList);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
   rpc CreateCustomer (CreateCustomerRequest) returns (Customer);
-  rpc GetProducts (GetProductsRequest) returns (ProductList);
-  rpc GetProduct (GetProductRequest) returns (Product);
 }
 
 // Same values as the CHECK on orders.status in the database
@@ -109,6 +107,13 @@ message Product {
   double price = 7;
   int32 stock = 8;
   int32 reserved = 9;           // reserved by open orders, stock - reserved can still be bought
+  repeated Specification specifications = 10;  // detailed specification, only filled by GetProduct
+}
+
+// One row of product_specification, e.g. "Screen size" = "27 inch"
+message Specification {
+  string name = 1;
+  string value = 2;
 }
 
 message GetProductsRequest {
@@ -147,9 +152,11 @@ message LoginReply {
   Role role = 5;
 }
 
-// Product catalog: the categories shown as tabs in the menu
+// Product catalog: the categories shown as tabs in the menu and the products in them
 service ProductService {
   rpc GetCategories (GetCategoriesRequest) returns (CategoryList);
+  rpc GetProducts (GetProductsRequest) returns (ProductList);
+  rpc GetProduct (GetProductRequest) returns (Product);
 }
 
 message GetCategoriesRequest {}

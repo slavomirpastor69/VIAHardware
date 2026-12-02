@@ -1,18 +1,84 @@
 @page "/category/{Id:int}"
 @inject AuthState Auth
 @inject NavigationManager Nav
+@inject CategoryStore Categories
+@inject ProductStore Products
 
-@* Empty for now: only the navbar tab is needed *@
+<PageTitle>@(categoryName ?? "Products")</PageTitle>
+
+<h1 class="page-title">@(categoryName ?? "Products")</h1>
+
+@if (error != null)
+{
+    <p class="menu-error">@error</p>
+}
+else if (products == null)
+{
+    <p>Loading products...</p>
+}
+else if (products.Count == 0)
+{
+    <p>There are no products in this category yet.</p>
+}
+else
+{
+    <div class="product-grid">
+        @foreach (ProductView product in products)
+        {
+            <a class="product-card" href="@($"product/{product.Id}")">
+                <div class="product-image">
+                    @if (product.ImageUrl != null)
+                    {
+                        <img src="@product.ImageUrl" alt="@product.Name" />
+                    }
+                    else
+                    {
+                        <span>@product.Brand</span>
+                    }
+                </div>
+                <div class="product-info">
+                    <span class="product-brand">@product.Brand</span>
+                    <span class="product-name">@product.Name</span>
+                    <span class="product-price">@product.Price.ToString("0.00") DKK</span>
+                    <span class="product-stock @(product.Available > 0 ? "in" : "out")">
+                        @(product.Available > 0 ? "In stock" : "Out of stock")
+                    </span>
+                </div>
+            </a>
+        }
+    </div>
+}
 
 @code {
     [Parameter] public int Id { get; set; }
 
-    protected override void OnInitialized()
+    private string? categoryName;
+    private List<ProductView>? products;
+    private string? error;
+
+    // Runs again when you click another category tab (same page, new Id)
+    protected override async Task OnParametersSetAsync()
     {
         // Only logged-in users can see this page
         if (!Auth.IsLoggedIn)
         {
             Nav.NavigateTo("/");
+            return;
+        }
+
+        products = null;
+        error = null;
+
+        IReadOnlyList<CategoryView> categories = await Categories.GetAllAsync();
+        categoryName = categories.FirstOrDefault(c => c.Id == Id)?.Name;
+
+        try
+        {
+            products = await Products.GetByCategoryAsync(Id);
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Could not load products: " + e.Message;
         }
     }
 }

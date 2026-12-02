@@ -1,6 +1,7 @@
 package viahardware.server.database;
 
 import viahardware.grpc.Product;
+import viahardware.grpc.Specification;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -16,6 +17,9 @@ public class PostgresProductRepository implements ProductRepository {
     private static final String SELECT_PRODUCTS =
             "SELECT product_id, category_id, name, brand, description, image_url, price, stock, reserved "
                     + "FROM product ";
+
+    private static final String SELECT_SPECIFICATIONS =
+            "SELECT name, value FROM product_specification WHERE product_id = ? ORDER BY position";
 
     private final DatabaseConnection database;
 
@@ -43,14 +47,31 @@ public class PostgresProductRepository implements ProductRepository {
         }
     }
 
+    // One product with its detailed specification (rows of product_specification, in order)
     @Override
     public Optional<Product> findById(int id) {
         try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(SELECT_PRODUCTS + "WHERE product_id = ?")) {
+             PreparedStatement statement = connection.prepareStatement(SELECT_PRODUCTS + "WHERE product_id = ?");
+             PreparedStatement specStatement = connection.prepareStatement(SELECT_SPECIFICATIONS)) {
             statement.setInt(1, id);
+            Product product;
             try (ResultSet row = statement.executeQuery()) {
-                return row.next() ? Optional.of(toProduct(row)) : Optional.empty();
+                if (!row.next()) {
+                    return Optional.empty();
+                }
+                product = toProduct(row);
             }
+
+            specStatement.setInt(1, id);
+            Product.Builder withSpecs = product.toBuilder();
+            try (ResultSet rows = specStatement.executeQuery()) {
+                while (rows.next()) {
+                    withSpecs.addSpecifications(Specification.newBuilder()
+                            .setName(rows.getString("name"))
+                            .setValue(rows.getString("value")));
+                }
+            }
+            return Optional.of(withSpecs.build());
         } catch (SQLException e) {
             throw new DataAccessException("Could not load product " + id, e);
         }

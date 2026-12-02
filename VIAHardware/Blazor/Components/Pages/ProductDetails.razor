@@ -1,0 +1,123 @@
+@page "/product/{Id:int}"
+@inject AuthState Auth
+@inject NavigationManager Nav
+@inject CategoryStore Categories
+@inject ProductStore Products
+
+<PageTitle>@(product?.Name ?? "Product")</PageTitle>
+
+@if (error != null)
+{
+    <p class="menu-error">@error</p>
+}
+else if (notFound)
+{
+    <h1 class="page-title">Product not found</h1>
+    <p>There is no product with id @Id.</p>
+}
+else if (product == null)
+{
+    <p>Loading product...</p>
+}
+else
+{
+    @* Back to the category the product belongs to *@
+    <nav class="breadcrumb">
+        <a href="@($"category/{product.CategoryId}")">← @(categoryName ?? "Back to category")</a>
+    </nav>
+
+    <div class="product-details">
+        <div class="product-details-image">
+            @if (product.ImageUrl != null)
+            {
+                <img src="@product.ImageUrl" alt="@product.Name" />
+            }
+            else
+            {
+                <span>@product.Brand</span>
+            }
+        </div>
+
+        <div class="product-details-info">
+            <span class="product-brand">@product.Brand</span>
+            <h1>@product.Name</h1>
+            <p class="product-details-price">@product.Price.ToString("0.00") DKK</p>
+
+            <p class="product-stock @(product.Available > 0 ? "in" : "out")">
+                @(product.Available > 0 ? $"In stock ({product.Available} available)" : "Out of stock")
+            </p>
+
+            <p class="product-details-description">
+                @(product.Description ?? "No description yet.")
+            </p>
+
+            <p class="product-details-pickup">Click and collect: order online, pick it up in the shop.</p>
+        </div>
+    </div>
+
+    @* Detailed specification under the product, from the product_specification table *@
+    <section class="detail-tabs">
+        <div class="detail-tab-bar">
+            <h2 class="active">Specification</h2>
+        </div>
+
+        <div class="detail-tab-content">
+            @if (product.Specifications is { Count: > 0 })
+            {
+                <table class="spec-table">
+                    @foreach (SpecificationView spec in product.Specifications)
+                    {
+                        <tr>
+                            <th>@spec.Name</th>
+                            <td>@spec.Value</td>
+                        </tr>
+                    }
+                </table>
+            }
+            else
+            {
+                <p>No specification yet.</p>
+            }
+        </div>
+    </section>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private ProductView? product;
+    private string? categoryName;
+    private bool notFound;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        // Only logged-in users can see this page
+        if (!Auth.IsLoggedIn)
+        {
+            Nav.NavigateTo("/");
+            return;
+        }
+
+        product = null;
+        notFound = false;
+        error = null;
+
+        try
+        {
+            product = await Products.GetByIdAsync(Id);
+            notFound = product == null;
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Could not load the product: " + e.Message;
+            return;
+        }
+
+        if (product != null)
+        {
+            IReadOnlyList<CategoryView> categories = await Categories.GetAllAsync();
+            categoryName = categories.FirstOrDefault(c => c.Id == product.CategoryId)?.Name;
+        }
+    }
+}
