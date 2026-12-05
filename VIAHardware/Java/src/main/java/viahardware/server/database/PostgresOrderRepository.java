@@ -1,13 +1,15 @@
 package viahardware.server.database;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.SqlParameterValue;
+import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 import viahardware.grpc.CreateOrderItem;
 import viahardware.grpc.Order;
 import viahardware.grpc.OrderItem;
 import viahardware.grpc.OrderStatus;
 
 import java.math.BigDecimal;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -31,9 +33,11 @@ import java.util.Optional;
 //   declined or cancelled  -> reserved -= quantity  (items go back on the shelf)
 //   completed              -> stock -= quantity, reserved -= quantity (items left the shop)
 //
-// Anything that changes more than one row runs in a transaction, so it either
-// fully happens or not at all. PreparedStatement with ? placeholders is used
-// everywhere to prevent SQL injection.
+// Anything that changes more than one row is @Transactional: Spring starts a transaction,
+// commits it at the end and rolls everything back if any exception is thrown, so it either
+// fully happens or not at all. JdbcTemplate uses PreparedStatement with ? placeholders
+// everywhere, which prevents SQL injection.
+@Repository
 public class PostgresOrderRepository implements OrderRepository {
 
     private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -48,15 +52,16 @@ public class PostgresOrderRepository implements OrderRepository {
             "SELECT oi.order_id, oi.product_id, p.name, oi.quantity, oi.unit_price "
                     + "FROM order_item oi JOIN product p ON p.product_id = oi.product_id ";
 
-    private final DatabaseConnection database;
+    private final JdbcTemplate jdbc;
 
-    public PostgresOrderRepository(DatabaseConnection database) {
-        this.database = database;
+    public PostgresOrderRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
     }
 
     // ---------------------------------------------------------------- create
 
     @Override
+    @Transactional
     public Order create(int customerId, LocalDateTime pickupTime, List<CreateOrderItem> items) {
         // The same product twice in one request becomes one row (order_item has PRIMARY KEY order_id+product_id)
         Map<Integer, Integer> quantities = new LinkedHashMap<>();
@@ -64,209 +69,117 @@ public class PostgresOrderRepository implements OrderRepository {
             quantities.merge(item.getProductId(), item.getQuantity(), Integer::sum);
         }
 
-        try (Connection connection = database.getConnection()) {
-            connection.setAutoCommit(false); // start transaction
-            try {
-                requireCustomer(connection, customerId);
-                int orderId = insertOrder(connection, customerId, pickupTime);
-                for (Map.Entry<Integer, Integer> item : quantities.entrySet()) {
-                    BigDecimal price = reserveStock(connection, item.getKey(), item.getValue());
-                    insertItem(connection, orderId, item.getKey(), item.getValue(), price);
-                }
-                connection.commit();
-                return findById(connection, orderId).orElseThrow();
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback(); // undo everything from this order
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not create order", e);
+        if (!exists("SELECT 1 FROM customer WHERE customer_id = ?", customerId)) {
+            throw new NotFoundException("Customer " + customerId + " does not exist");
         }
-    }
 
-    private void requireCustomer(Connection connection, int customerId) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT 1 FROM customer WHERE customer_id = ?")) {
-            statement.setInt(1, customerId);
-            try (ResultSet row = statement.executeQuery()) {
-                if (!row.next()) {
-                    throw new NotFoundException("Customer " + customerId + " does not exist");
-                }
-            }
-        }
-    }
+        // Click and collect only: every order has a pickup time, there is no delivery
+        int orderId = jdbc.queryForObject(
+                "INSERT INTO orders (customer_id, status, pickup_time) VALUES (?, ?, ?) RETURNING order_id",
+                Integer.class,
+                customerId, toDb(OrderStatus.PENDING), Timestamp.valueOf(pickupTime));
 
-    // Click and collect only: every order has a pickup time, there is no delivery
-    private int insertOrder(Connection connection, int customerId, LocalDateTime pickupTime) throws SQLException {
-        String sql = "INSERT INTO orders (customer_id, status, pickup_time) "
-                + "VALUES (?, ?, ?) RETURNING order_id";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, customerId);
-            statement.setString(2, toDb(OrderStatus.PENDING));
-            statement.setTimestamp(3, Timestamp.valueOf(pickupTime));
-            try (ResultSet row = statement.executeQuery()) {
-                row.next();
-                return row.getInt("order_id");
-            }
+        for (Map.Entry<Integer, Integer> item : quantities.entrySet()) {
+            BigDecimal price = reserveStock(item.getKey(), item.getValue());
+            jdbc.update("INSERT INTO order_item (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)",
+                    orderId, item.getKey(), item.getValue(), price);
         }
+
+        // Same transaction, so it already sees the new rows
+        return findById(orderId).orElseThrow();
     }
 
     // Reserves the quantity and returns the current price of the product.
     // The WHERE makes the database itself refuse when there is not enough free stock.
-    private BigDecimal reserveStock(Connection connection, int productId, int quantity) throws SQLException {
-        String sql = "UPDATE product SET reserved = reserved + ? "
-                + "WHERE product_id = ? AND stock - reserved >= ? RETURNING price";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, quantity);
-            statement.setInt(2, productId);
-            statement.setInt(3, quantity);
-            try (ResultSet row = statement.executeQuery()) {
-                if (row.next()) {
-                    return row.getBigDecimal("price");
-                }
-            }
+    // Throwing here rolls back the whole order, including the rows inserted before.
+    private BigDecimal reserveStock(int productId, int quantity) {
+        List<BigDecimal> price = jdbc.query(
+                "UPDATE product SET reserved = reserved + ? "
+                        + "WHERE product_id = ? AND stock - reserved >= ? RETURNING price",
+                (row, rowNum) -> row.getBigDecimal("price"),
+                quantity, productId, quantity);
+        if (!price.isEmpty()) {
+            return price.get(0);
         }
-        // Nothing updated: either the product does not exist or there is not enough stock
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT name, stock - reserved AS available FROM product WHERE product_id = ?")) {
-            statement.setInt(1, productId);
-            try (ResultSet row = statement.executeQuery()) {
-                if (!row.next()) {
-                    throw new NotFoundException("Product " + productId + " does not exist");
-                }
-                throw new BusinessRuleException("Not enough stock for " + row.getString("name")
-                        + ": " + row.getInt("available") + " available, " + quantity + " ordered");
-            }
-        }
-    }
 
-    private void insertItem(Connection connection, int orderId, int productId, int quantity, BigDecimal price)
-            throws SQLException {
-        String sql = "INSERT INTO order_item (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)";
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, orderId);
-            statement.setInt(2, productId);
-            statement.setInt(3, quantity);
-            statement.setBigDecimal(4, price);
-            statement.executeUpdate();
+        // Nothing updated: either the product does not exist or there is not enough stock
+        List<String> notEnough = jdbc.query(
+                "SELECT name, stock - reserved AS available FROM product WHERE product_id = ?",
+                (row, rowNum) -> "Not enough stock for " + row.getString("name")
+                        + ": " + row.getInt("available") + " available, " + quantity + " ordered",
+                productId);
+        if (notEnough.isEmpty()) {
+            throw new NotFoundException("Product " + productId + " does not exist");
         }
+        throw new BusinessRuleException(notEnough.get(0));
     }
 
     // ------------------------------------------------------------------ read
 
     @Override
+    @Transactional(readOnly = true) // both queries see the same data
     public List<Order> findAll() {
-        try (Connection connection = database.getConnection()) {
-            Map<Integer, Order.Builder> orders = new LinkedHashMap<>();
-            try (PreparedStatement statement = connection.prepareStatement(SELECT_ORDERS + "ORDER BY o.order_id");
-                 ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    orders.put(rows.getInt("order_id"), toOrderBuilder(rows));
-                }
+        Map<Integer, Order.Builder> orders = new LinkedHashMap<>();
+        jdbc.query(SELECT_ORDERS + "ORDER BY o.order_id", row -> {
+            orders.put(row.getInt("order_id"), toOrderBuilder(row));
+        });
+        jdbc.query(SELECT_ITEMS + "ORDER BY oi.order_id, p.name", row -> {
+            Order.Builder order = orders.get(row.getInt("order_id"));
+            if (order != null) {
+                order.addItems(toItem(row));
             }
-            try (PreparedStatement statement = connection.prepareStatement(SELECT_ITEMS + "ORDER BY oi.order_id, p.name");
-                 ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    Order.Builder order = orders.get(rows.getInt("order_id"));
-                    if (order != null) {
-                        order.addItems(toItem(rows));
-                    }
-                }
-            }
-            List<Order> result = new ArrayList<>();
-            for (Order.Builder order : orders.values()) {
-                result.add(withTotal(order));
-            }
-            return result;
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not load orders", e);
+        });
+
+        List<Order> result = new ArrayList<>();
+        for (Order.Builder order : orders.values()) {
+            result.add(withTotal(order));
         }
+        return result;
     }
 
     @Override
     public Optional<Order> findById(int id) {
-        try (Connection connection = database.getConnection()) {
-            return findById(connection, id);
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not load order " + id, e);
+        List<Order.Builder> found = jdbc.query(SELECT_ORDERS + "WHERE o.order_id = ?",
+                (row, rowNum) -> toOrderBuilder(row), id);
+        if (found.isEmpty()) {
+            return Optional.empty();
         }
-    }
 
-    private Optional<Order> findById(Connection connection, int id) throws SQLException {
-        Order.Builder order;
-        try (PreparedStatement statement = connection.prepareStatement(SELECT_ORDERS + "WHERE o.order_id = ?")) {
-            statement.setInt(1, id);
-            try (ResultSet row = statement.executeQuery()) {
-                if (!row.next()) {
-                    return Optional.empty();
-                }
-                order = toOrderBuilder(row);
-            }
-        }
-        try (PreparedStatement statement = connection.prepareStatement(
-                SELECT_ITEMS + "WHERE oi.order_id = ? ORDER BY p.name")) {
-            statement.setInt(1, id);
-            try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    order.addItems(toItem(rows));
-                }
-            }
-        }
+        Order.Builder order = found.get(0);
+        jdbc.query(SELECT_ITEMS + "WHERE oi.order_id = ? ORDER BY p.name", row -> {
+            order.addItems(toItem(row));
+        }, id);
         return Optional.of(withTotal(order));
     }
 
     // ---------------------------------------------------------------- update
 
     @Override
+    @Transactional
     public Order updateStatus(int id, OrderStatus from, OrderStatus to, Integer employeeId, String declineReason) {
-        try (Connection connection = database.getConnection()) {
-            connection.setAutoCommit(false); // start transaction
-            try {
-                if (employeeId != null) {
-                    requireEmployee(connection, employeeId);
-                }
-                // "AND status = ?" makes sure nobody changed the order since we read it
-                String sql = "UPDATE orders SET status = ?, handled_by = COALESCE(?, handled_by), decline_reason = ? "
-                        + "WHERE order_id = ? AND status = ?";
-                try (PreparedStatement statement = connection.prepareStatement(sql)) {
-                    statement.setString(1, toDb(to));
-                    if (employeeId != null) {
-                        statement.setInt(2, employeeId);
-                    } else {
-                        statement.setNull(2, Types.INTEGER);
-                    }
-                    statement.setString(3, to == OrderStatus.DECLINED ? declineReason : null);
-                    statement.setInt(4, id);
-                    statement.setString(5, toDb(from));
-                    if (statement.executeUpdate() == 0) {
-                        throw new BusinessRuleException("Order " + id + " was changed by someone else, reload and try again");
-                    }
-                }
-                updateStock(connection, id, to);
-                connection.commit();
-                return findById(connection, id).orElseThrow();
-            } catch (SQLException | RuntimeException e) {
-                connection.rollback();
-                throw e;
-            }
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not update order " + id, e);
+        if (employeeId != null && !exists("SELECT 1 FROM employee WHERE employee_id = ?", employeeId)) {
+            throw new NotFoundException("Employee " + employeeId + " does not exist");
         }
+
+        // "AND status = ?" makes sure nobody changed the order since we read it.
+        // SqlParameterValue tells PostgreSQL the type when the value is null.
+        int changed = jdbc.update(
+                "UPDATE orders SET status = ?, handled_by = COALESCE(?, handled_by), decline_reason = ? "
+                        + "WHERE order_id = ? AND status = ?",
+                toDb(to),
+                new SqlParameterValue(Types.INTEGER, employeeId),
+                new SqlParameterValue(Types.VARCHAR, to == OrderStatus.DECLINED ? declineReason : null),
+                id,
+                toDb(from));
+        if (changed == 0) {
+            throw new BusinessRuleException("Order " + id + " was changed by someone else, reload and try again");
+        }
+
+        updateStock(id, to);
+        return findById(id).orElseThrow();
     }
 
-    private void requireEmployee(Connection connection, int employeeId) throws SQLException {
-        try (PreparedStatement statement = connection.prepareStatement(
-                "SELECT 1 FROM employee WHERE employee_id = ?")) {
-            statement.setInt(1, employeeId);
-            try (ResultSet row = statement.executeQuery()) {
-                if (!row.next()) {
-                    throw new NotFoundException("Employee " + employeeId + " does not exist");
-                }
-            }
-        }
-    }
-
-    private void updateStock(Connection connection, int orderId, OrderStatus to) throws SQLException {
+    private void updateStock(int orderId, OrderStatus to) {
         String sql;
         if (to == OrderStatus.DECLINED || to == OrderStatus.CANCELLED) {
             sql = "UPDATE product p SET reserved = p.reserved - oi.quantity "
@@ -277,10 +190,11 @@ public class PostgresOrderRepository implements OrderRepository {
         } else {
             return; // ACCEPTED: items stay reserved
         }
-        try (PreparedStatement statement = connection.prepareStatement(sql)) {
-            statement.setInt(1, orderId);
-            statement.executeUpdate();
-        }
+        jdbc.update(sql, orderId);
+    }
+
+    private boolean exists(String sql, int id) {
+        return !jdbc.queryForList(sql, Integer.class, id).isEmpty();
     }
 
     // --------------------------------------------------------------- mapping

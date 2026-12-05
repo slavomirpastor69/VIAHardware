@@ -1,0 +1,41 @@
+@page "/employee"
+@page "/employee/today"
+@page "/employee/pickup"
+@inject AuthState Auth
+@inject NavigationManager Nav
+
+<PageTitle>@Title</PageTitle>
+
+@if (Auth.IsEmployee)
+{
+    <h1>@Title</h1>
+
+    @* @key makes a fresh table when you switch tab *@
+    <OrdersTable @key="Mode" EmployeeId="Auth.User!.UserId" Mode="Mode" />
+}
+
+@code {
+    // Which tab is open, from the address: /employee, /employee/today or /employee/pickup
+    private OrdersTable.OrdersMode Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0] switch
+    {
+        "employee/today" => OrdersTable.OrdersMode.Today,
+        "employee/pickup" => OrdersTable.OrdersMode.PickupDates,
+        _ => OrdersTable.OrdersMode.All
+    };
+
+    private string Title => Mode switch
+    {
+        OrdersTable.OrdersMode.Today => "Today's orders",
+        OrdersTable.OrdersMode.PickupDates => "Pickup dates",
+        _ => "Orders"
+    };
+
+    protected override void OnInitialized()
+    {
+        // Only logged-in employees can see this page
+        if (!Auth.IsEmployee)
+        {
+            Nav.NavigateTo("/");
+        }
+    }
+}

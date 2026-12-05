@@ -1,50 +1,19 @@
 package viahardware.server;
 
-import io.grpc.Server;
-import io.grpc.ServerBuilder;
-import io.grpc.protobuf.services.ProtoReflectionService;
-import viahardware.server.database.DatabaseConfig;
-import viahardware.server.database.DatabaseConnection;
-import viahardware.server.database.OrderRepository;
-import viahardware.server.database.PostgresOrderRepository;
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
 
-import java.util.concurrent.TimeUnit;
-
+// Starts the Java server with Spring Boot. Spring then:
+//   1. reads application.properties (and your db.properties)
+//   2. creates the connection pool to PostgreSQL
+//   3. creates every @Repository, @GrpcService and @Bean once and passes them to each other (dependency injection)
+//   4. runs DatabaseCheck, which stops the server if a table is missing
+//   5. starts the gRPC server on port 9090 with all @GrpcService classes and the reflection service
+// The C# Web API connects to that port, exactly like before.
+@SpringBootApplication
 public class Main {
-    public static void main(String[] args) throws Exception {
-        DatabaseConfig config = new DatabaseConfig();
 
-        // 1. Database: only checks the connection and that the tables exist (stops here with a clear error if not).
-        //    It never runs schema.sql - run that by hand when you want a fresh database.
-        DatabaseConnection database = DatabaseConnection.getInstance(config);
-
-        database.checkConnection();
-
-        OrderRepository orders = new PostgresOrderRepository(database);
-
-        // 2. gRPC server: the C# Web API connects to this port
-        int port = config.grpcPort();
-        Server server = ServerBuilder.forPort(port)
-                .addService(new OrderServiceImpl(orders))
-                .addService(ProtoReflectionService.newInstance()) // lets Postman / grpcurl list the methods
-                .build()
-                .start();
-
-        System.out.println("Java gRPC server listening on port " + port);
-
-        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
-            System.out.println("Shutting down gRPC server...");
-            server.shutdown();
-            try {
-                if (!server.awaitTermination(5, TimeUnit.SECONDS)) {
-                    server.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                server.shutdownNow();
-            }
-        }));
-        server.awaitTermination();
-
-
+    public static void main(String[] args) {
+        SpringApplication.run(Main.class, args);
     }
 }

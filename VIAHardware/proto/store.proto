@@ -83,12 +83,90 @@ message CreateCustomerRequest {
   string gender = 7;
 }
 
-message CreateCustomerRequest {
-  string first_name = 1;
-  string last_name = 2;
-  string username = 3;
-  string password = 4;
-  Address address = 5;
-  string date_of_birth = 6;
-  string gender = 7;
+message Address {
+  string street = 1;
+  string city = 2;
+  string postal_code = 3;
+}
+
+message Customer {
+  int32 id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string username = 4;
+}
+
+// One row of product
+message Product {
+  int32 id = 1;
+  int32 category_id = 2;
+  string name = 3;
+  string brand = 4;
+  string description = 5;       // "" when empty in the database
+  string image_url = 6;         // "" when empty in the database
+  double price = 7;
+  int32 stock = 8;
+  int32 reserved = 9;           // reserved by open orders, stock - reserved can still be bought
+  repeated Specification specifications = 10;  // detailed specification, only filled by GetProduct
+}
+
+// One row of product_specification, e.g. "Screen size" = "27 inch"
+message Specification {
+  string name = 1;
+  string value = 2;
+}
+
+message GetProductsRequest {
+  int32 category_id = 1;        // 0 = all categories
+}
+
+message ProductList {
+  repeated Product products = 1;
+}
+
+message GetProductRequest {
+  int32 id = 1;
+}
+
+// Login for customers and employees
+service AuthService {
+  rpc Login (LoginRequest) returns (LoginReply);
+}
+
+enum Role {
+  ROLE_UNKNOWN = 0;
+  CUSTOMER = 1;
+  EMPLOYEE = 2;
+}
+
+message LoginRequest {
+  string username = 1;
+  string password = 2;
+}
+
+message LoginReply {
+  int32 user_id = 1;        // customer_id or employee_id, depending on role
+  string username = 2;
+  string first_name = 3;
+  string last_name = 4;
+  Role role = 5;
+}
+
+// Product catalog: the categories shown as tabs in the menu and the products in them
+service ProductService {
+  rpc GetCategories (GetCategoriesRequest) returns (CategoryList);
+  rpc GetProducts (GetProductsRequest) returns (ProductList);
+  rpc GetProduct (GetProductRequest) returns (Product);
+}
+
+message GetCategoriesRequest {}
+
+// One row of the category table
+message Category {
+  int32 id = 1;
+  string name = 2;
+}
+
+message CategoryList {
+  repeated Category categories = 1;
 }
