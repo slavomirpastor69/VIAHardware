@@ -1,0 +1,59 @@
+@page "/"
+@page "/customer"
+@inject AuthState Auth
+@inject NavigationManager Nav
+@inject ProductStore Products
+
+@* The start page: every product, for guests and customers alike *@
+
+<PageTitle>VIAHardware</PageTitle>
+
+<h1 class="page-title">
+    @(Auth.IsCustomer ? $"Welcome, {Auth.User!.FirstName}" : "All products")
+</h1>
+
+@if (error != null)
+{
+    <p class="menu-error">@error</p>
+}
+else if (products == null)
+{
+    <p>Loading products...</p>
+}
+else if (products.Count == 0)
+{
+    <p>There are no products yet.</p>
+}
+else
+{
+    <div class="product-grid">
+        @foreach (ProductView product in products)
+        {
+            <ProductCard @key="product.Id" Product="product" />
+        }
+    </div>
+}
+
+@code {
+    private List<ProductView>? products;
+    private string? error;
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Employees have their own start page
+        if (Auth.IsEmployee)
+        {
+            Nav.NavigateTo("employee");
+            return;
+        }
+
+        try
+        {
+            products = await Products.GetAllAsync();
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Could not load products: " + e.Message;
+        }
+    }
+}

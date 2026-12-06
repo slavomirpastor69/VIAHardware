@@ -1,16 +1,164 @@
 @page "/cart"
+@using System.Text.Json
 @inject AuthState Auth
+@inject CartState ShoppingCart
+@inject HttpClient Http
 @inject NavigationManager Nav
 
-@* Empty for now: only the navbar tab is needed *@
+<PageTitle>Cart</PageTitle>
+
+@if (Auth.IsCustomer)
+{
+    <div class="cart-card">
+        <h1 class="cart-title">Cart</h1>
+
+        @if (orderMessage != null && ShoppingCart.Items.Count == 0)
+        {
+            <p class="cart-success">@orderMessage</p>
+            <a class="cart-continue" href="">Continue shopping</a>
+        }
+        else if (ShoppingCart.Items.Count == 0)
+        {
+            <p class="cart-empty">Your cart is empty.</p>
+            <a class="cart-continue" href="">Continue shopping</a>
+        }
+        else
+        {
+            @foreach (CartItem item in ShoppingCart.Items)
+            {
+                <div class="cart-line" @key="item.Product.Id">
+                    <a class="cart-thumb" href="@($"product/{item.Product.Id}")">
+                        @if (item.Product.ImageUrl != null)
+                        {
+                            <img src="@item.Product.ImageUrl" alt="@item.Product.Name" />
+                        }
+                    </a>
+
+                    <div class="cart-line-info">
+                        <a class="cart-line-name" href="@($"product/{item.Product.Id}")">@item.Product.Name</a>
+                        <span class="cart-line-brand">@item.Product.Brand</span>
+                        <span class="cart-line-unit">@Money(item.Product.Price)</span>
+                    </div>
+
+                    <div class="cart-line-qty">
+                        <select class="cart-qty" aria-label="Quantity"
+                                value="@item.Quantity"
+                                @onchange="e => ShoppingCart.SetQuantity(item.Product.Id, int.Parse((string)e.Value!))">
+                            @for (int n = 1; n <= MaxQuantity(item); n++)
+                            {
+                                <option value="@n">@n</option>
+                            }
+                        </select>
+                        <button class="cart-remove" @onclick="() => ShoppingCart.Remove(item.Product.Id)">Remove</button>
+                    </div>
+
+                    <span class="cart-line-total">@Money(item.LineTotal)</span>
+                </div>
+            }
+
+            <div class="cart-summary">
+                <div class="cart-summary-row">
+                    <span>Subtotal</span>
+                    <span>@Money(ShoppingCart.Subtotal)</span>
+                </div>
+                <div class="cart-summary-row">
+                    <span>Pickup in store</span>
+                    <span class="cart-free">Free</span>
+                </div>
+            </div>
+
+            <div class="cart-total">
+                <span>Total</span>
+                <span class="cart-total-amount">@Money(ShoppingCart.Subtotal)</span>
+            </div>
+
+            <div class="cart-checkout">
+                <label class="cart-pickup">
+                    Pickup time
+                    <input type="datetime-local" @bind="pickupTime" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                </label>
+                <button class="cart-checkout-button" disabled="@busy" @onclick="CheckOut">
+                    @(busy ? "Placing order..." : "Check out")
+                </button>
+            </div>
+
+            @if (orderError != null)
+            {
+                <p class="cart-error">@orderError</p>
+            }
+        }
+    </div>
+}
 
 @code {
+    private DateTime pickupTime = DateTime.Today.AddDays(1).AddHours(12);
+    private bool busy;
+    private string? orderMessage;
+    private string? orderError;
+
     protected override void OnInitialized()
     {
-        // Only logged-in users can see this page
+        // Guests log in first and come back here; employees have no cart
         if (!Auth.IsLoggedIn)
         {
-            Nav.NavigateTo("/");
+            Nav.NavigateTo("login?returnUrl=cart");
+        }
+        else if (Auth.IsEmployee)
+        {
+            Nav.NavigateTo("employee");
+        }
+    }
+
+    private static string Money(double amount) => amount.ToString("0.00") + " DKK";
+
+    // The dropdown goes up to what is in stock (at most 10), but never below what is already chosen
+    private static int MaxQuantity(CartItem item) =>
+        Math.Max(item.Quantity, Math.Min(10, item.Product.Available));
+
+    // Sends the cart as one click & collect order to the Web API
+    private async Task CheckOut()
+    {
+        if (pickupTime <= DateTime.Now)
+        {
+            orderError = "Choose a pickup time in the future.";
+            return;
+        }
+
+        busy = true;
+        orderError = null;
+
+        var body = new
+        {
+            customerId = Auth.User!.UserId,
+            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm"),
+            items = ShoppingCart.Items.Select(i => new { productId = i.Product.Id, quantity = i.Quantity })
+        };
+
+        try
+        {
+            HttpResponseMessage response = await Http.PostAsJsonAsync("api/orders", body);
+
+            if (response.IsSuccessStatusCode)
+            {
+                JsonElement order = await response.Content.ReadFromJsonAsync<JsonElement>();
+                int orderId = order.TryGetProperty("id", out JsonElement id) ? id.GetInt32() : 0;
+
+                orderMessage = $"Thank you! Order #{orderId} is placed. Pick it up on {pickupTime:dd MMM yyyy 'at' HH:mm}.";
+                ShoppingCart.Clear();
+            }
+            else
+            {
+                // e.g. "Not enough stock" from the Java server
+                orderError = await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            orderError = "Could not connect to the Web API: " + e.Message;
+        }
+        finally
+        {
+            busy = false;
         }
     }
 }

@@ -16,6 +16,9 @@ builder.Services.AddScoped<CategoryStore>();
 // Products for the category and product pages
 builder.Services.AddScoped<ProductStore>();
 
+// The shopping cart, one per browser tab like AuthState
+builder.Services.AddScoped<CartState>();
+
 // HttpClient that points at the C# Web API
 builder.Services.AddScoped(sp => new HttpClient
 {

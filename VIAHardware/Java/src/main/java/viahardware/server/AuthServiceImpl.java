@@ -2,22 +2,30 @@ package viahardware.server;
 
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
-import org.mindrot.jbcrypt.BCrypt;
+import org.springframework.grpc.server.service.GrpcService;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import viahardware.grpc.AuthServiceGrpc;
 import viahardware.grpc.LoginReply;
 import viahardware.grpc.LoginRequest;
 import viahardware.grpc.Role;
-import viahardware.server.model.DAO.UserDAO;
+import viahardware.server.database.UserRepository;
 import viahardware.server.model.User.UserAccount;
 
-import java.sql.SQLException;
 import java.util.Optional;
 
 // Implements AuthService from store.proto: checks a username and password
 // against the customer table first, then the employee table.
+
+@GrpcService
 public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
 
-    private final UserDAO userDAO = UserDAO.getInstance();
+    private final UserRepository users;
+    private final PasswordEncoder passwordEncoder;
+
+    public AuthServiceImpl(UserRepository users, PasswordEncoder passwordEncoder) {
+        this.users = users;
+        this.passwordEncoder = passwordEncoder;
+    }
 
     @Override
     public void login(LoginRequest request, StreamObserver<LoginReply> responseObserver) {
@@ -25,36 +33,28 @@ public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
         String password = request.getPassword();
 
         if (username.isEmpty() || password.isEmpty()) {
-            responseObserver.onError(Status.INVALID_ARGUMENT
-                    .withDescription("Enter your username and password")
-                    .asRuntimeException());
+            throw new IllegalArgumentException("Enter your username and password");
+        }
+
+        // matches() is false for a wrong password and for a password saved as plain text
+
+        Optional<UserAccount> customer = users.findCustomer(username);
+        if (customer.isPresent() && passwordEncoder.matches(password, customer.get().passwordHash())) {
+            reply(responseObserver, customer.get(), Role.CUSTOMER);
             return;
         }
 
-        try {
-            Optional<UserAccount> customer = userDAO.findCustomer(username);
-            if (customer.isPresent() && passwordMatches(password, customer.get().passwordHash())) {
-                reply(responseObserver, customer.get(), Role.CUSTOMER);
-                return;
-            }
-
-            Optional<UserAccount> employee = userDAO.findEmployee(username);
-            if (employee.isPresent() && passwordMatches(password, employee.get().passwordHash())) {
-                reply(responseObserver, employee.get(), Role.EMPLOYEE);
-                return;
-            }
-
-            // Same message for a wrong username and a wrong password,
-            // so nobody can find out which usernames exist
-            responseObserver.onError(Status.UNAUTHENTICATED
-                    .withDescription("Wrong username or password")
-                    .asRuntimeException());
-
-        } catch (SQLException e) {
-            responseObserver.onError(Status.INTERNAL
-                    .withDescription("Database error during login")
-                    .asRuntimeException());
+        Optional<UserAccount> employee = users.findEmployee(username);
+        if (employee.isPresent() && passwordEncoder.matches(password, employee.get().passwordHash())) {
+            reply(responseObserver, employee.get(), Role.EMPLOYEE);
+            return;
         }
+
+        // Same message for a wrong username and a wrong password,
+        // so nobody can find out which usernames exist
+        throw Status.UNAUTHENTICATED
+                .withDescription("Wrong username or password")
+                .asRuntimeException();
     }
 
     private static void reply(StreamObserver<LoginReply> responseObserver, UserAccount user, Role role) {
@@ -66,15 +66,5 @@ public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
                 .setRole(role)
                 .build());
         responseObserver.onCompleted();
-    }
-
-    // A password saved as plain text (before hashing was added) is not a valid
-    // BCrypt hash, and BCrypt throws for it. Treat that as a wrong password.
-    private static boolean passwordMatches(String password, String hash) {
-        try {
-            return BCrypt.checkpw(password, hash);
-        } catch (RuntimeException e) {
-            return false;
-        }
     }
 }

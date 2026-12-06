@@ -1,6 +1,4 @@
 @page "/category/{Id:int}"
-@inject AuthState Auth
-@inject NavigationManager Nav
 @inject CategoryStore Categories
 @inject ProductStore Products
 
@@ -25,26 +23,7 @@ else
     <div class="product-grid">
         @foreach (ProductView product in products)
         {
-            <a class="product-card" href="@($"product/{product.Id}")">
-                <div class="product-image">
-                    @if (product.ImageUrl != null)
-                    {
-                        <img src="@product.ImageUrl" alt="@product.Name" />
-                    }
-                    else
-                    {
-                        <span>@product.Brand</span>
-                    }
-                </div>
-                <div class="product-info">
-                    <span class="product-brand">@product.Brand</span>
-                    <span class="product-name">@product.Name</span>
-                    <span class="product-price">@product.Price.ToString("0.00") DKK</span>
-                    <span class="product-stock @(product.Available > 0 ? "in" : "out")">
-                        @(product.Available > 0 ? "In stock" : "Out of stock")
-                    </span>
-                </div>
-            </a>
+            <ProductCard @key="product.Id" Product="product" />
         }
     </div>
 }
@@ -59,13 +38,6 @@ else
     // Runs again when you click another category tab (same page, new Id)
     protected override async Task OnParametersSetAsync()
     {
-        // Only logged-in users can see this page
-        if (!Auth.IsLoggedIn)
-        {
-            Nav.NavigateTo("/");
-            return;
-        }
-
         products = null;
         error = null;
 

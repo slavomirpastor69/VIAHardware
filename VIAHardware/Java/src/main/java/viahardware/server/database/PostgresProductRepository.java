@@ -1,17 +1,20 @@
 package viahardware.server.database;
 
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Repository;
+import viahardware.grpc.Category;
 import viahardware.grpc.Product;
 import viahardware.grpc.Specification;
 
-import java.sql.Connection;
-import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 
-// Reads products from the product table in schema.sql (read only).
+// Reads categories and products from the tables in schema.sql (read only).
+// JdbcTemplate opens and closes the connection, statement and result set for us;
+// each lambda only turns one row into a protobuf object.
+@Repository
 public class PostgresProductRepository implements ProductRepository {
 
     private static final String SELECT_PRODUCTS =
@@ -21,64 +24,51 @@ public class PostgresProductRepository implements ProductRepository {
     private static final String SELECT_SPECIFICATIONS =
             "SELECT name, value FROM product_specification WHERE product_id = ? ORDER BY position";
 
-    private final DatabaseConnection database;
+    private final JdbcTemplate jdbc;
 
-    public PostgresProductRepository(DatabaseConnection database) {
-        this.database = database;
+    public PostgresProductRepository(JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
+    }
+
+    @Override
+    public List<Category> findCategories() {
+        return jdbc.query("SELECT category_id, name FROM category ORDER BY category_id",
+                (row, rowNum) -> Category.newBuilder()
+                        .setId(row.getInt("category_id"))
+                        .setName(row.getString("name"))
+                        .build());
     }
 
     @Override
     public List<Product> findAll(int categoryId) {
-        String sql = SELECT_PRODUCTS + (categoryId > 0 ? "WHERE category_id = ? " : "") + "ORDER BY product_id";
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(sql)) {
-            if (categoryId > 0) {
-                statement.setInt(1, categoryId);
-            }
-            List<Product> products = new ArrayList<>();
-            try (ResultSet rows = statement.executeQuery()) {
-                while (rows.next()) {
-                    products.add(toProduct(rows));
-                }
-            }
-            return products;
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not load products", e);
+        if (categoryId > 0) {
+            return jdbc.query(SELECT_PRODUCTS + "WHERE category_id = ? ORDER BY product_id", this::toProduct, categoryId);
         }
+        return jdbc.query(SELECT_PRODUCTS + "ORDER BY product_id", this::toProduct);
     }
 
     // One product with its detailed specification (rows of product_specification, in order)
     @Override
     public Optional<Product> findById(int id) {
-        try (Connection connection = database.getConnection();
-             PreparedStatement statement = connection.prepareStatement(SELECT_PRODUCTS + "WHERE product_id = ?");
-             PreparedStatement specStatement = connection.prepareStatement(SELECT_SPECIFICATIONS)) {
-            statement.setInt(1, id);
-            Product product;
-            try (ResultSet row = statement.executeQuery()) {
-                if (!row.next()) {
-                    return Optional.empty();
-                }
-                product = toProduct(row);
-            }
-
-            specStatement.setInt(1, id);
-            Product.Builder withSpecs = product.toBuilder();
-            try (ResultSet rows = specStatement.executeQuery()) {
-                while (rows.next()) {
-                    withSpecs.addSpecifications(Specification.newBuilder()
-                            .setName(rows.getString("name"))
-                            .setValue(rows.getString("value")));
-                }
-            }
-            return Optional.of(withSpecs.build());
-        } catch (SQLException e) {
-            throw new DataAccessException("Could not load product " + id, e);
+        List<Product> found = jdbc.query(SELECT_PRODUCTS + "WHERE product_id = ?", this::toProduct, id);
+        if (found.isEmpty()) {
+            return Optional.empty();
         }
+
+        List<Specification> specifications = jdbc.query(SELECT_SPECIFICATIONS,
+                (row, rowNum) -> Specification.newBuilder()
+                        .setName(row.getString("name"))
+                        .setValue(row.getString("value"))
+                        .build(),
+                id);
+
+        return Optional.of(found.get(0).toBuilder()
+                .addAllSpecifications(specifications)
+                .build());
     }
 
     // One row of product -> protobuf Product (protobuf strings cannot be null)
-    private Product toProduct(ResultSet row) throws SQLException {
+    private Product toProduct(ResultSet row, int rowNum) throws SQLException {
         Product.Builder product = Product.newBuilder()
                 .setId(row.getInt("product_id"))
                 .setCategoryId(row.getInt("category_id"))
