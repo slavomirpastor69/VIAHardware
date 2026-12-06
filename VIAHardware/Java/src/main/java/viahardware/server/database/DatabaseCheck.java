@@ -15,7 +15,7 @@ import java.util.List;
 public class DatabaseCheck implements InitializingBean {
 
     private static final List<String> REQUIRED_TABLES =
-            List.of("customer", "employee", "category", "product", "orders", "order_item");
+            List.of("customer", "employee", "category", "product", "product_specification", "orders", "order_item");
 
     private final JdbcTemplate jdbc;
     private final String url;

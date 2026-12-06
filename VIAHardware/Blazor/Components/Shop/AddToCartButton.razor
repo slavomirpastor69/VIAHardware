@@ -1,0 +1,54 @@
+@inject AuthState Auth
+@inject CartState Cart
+@inject NavigationManager Nav
+
+@* Employees do not shop, so they do not get the button *@
+@if (!Auth.IsEmployee)
+{
+    <button type="button" class="add-to-cart @(added ? "added" : "") @CssClass"
+            disabled="@(Product.Available <= 0)"
+            @onclick="Add" @onclick:stopPropagation="true" @onclick:preventDefault="true">
+        @Label
+    </button>
+
+    @if (message != null)
+    {
+        <span class="add-to-cart-message">@message</span>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired] public ProductView Product { get; set; } = default!;
+
+    // Extra class, e.g. "large" on the product page
+    [Parameter] public string? CssClass { get; set; }
+
+    private bool added;
+    private string? message;
+
+    private string Label => Product.Available <= 0 ? "Out of stock" : added ? "Added ✓" : "Add to cart";
+
+    private async Task Add()
+    {
+        // Guests log in first. The product is added for them right after.
+        if (!Auth.IsLoggedIn)
+        {
+            Cart.PendingProduct = Product;
+            string returnUrl = Nav.ToBaseRelativePath(Nav.Uri);
+            Nav.NavigateTo($"login?returnUrl={Uri.EscapeDataString(returnUrl)}");
+            return;
+        }
+
+        if (!Cart.Add(Product))
+        {
+            message = "No more in stock";
+            return;
+        }
+
+        message = null;
+        added = true;
+        StateHasChanged();
+        await Task.Delay(1200);
+        added = false;
+    }
+}

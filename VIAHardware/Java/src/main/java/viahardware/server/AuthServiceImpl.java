@@ -15,7 +15,7 @@ import java.util.Optional;
 
 // Implements AuthService from store.proto: checks a username and password
 // against the customer table first, then the employee table.
-// Spring creates this class once, passes in the repository and the encoder, and adds it to the gRPC server.
+
 @GrpcService
 public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
 
@@ -37,7 +37,7 @@ public class AuthServiceImpl extends AuthServiceGrpc.AuthServiceImplBase {
         }
 
         // matches() is false for a wrong password and for a password saved as plain text
-        // (before hashing was added), so no try/catch is needed
+
         Optional<UserAccount> customer = users.findCustomer(username);
         if (customer.isPresent() && passwordEncoder.matches(password, customer.get().passwordHash())) {
             reply(responseObserver, customer.get(), Role.CUSTOMER);
