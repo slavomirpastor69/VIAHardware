@@ -13,6 +13,9 @@ service OrderService {
   rpc GetOrders (GetOrdersRequest) returns (OrderList);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
   rpc CreateCustomer (CreateCustomerRequest) returns (Customer);
+  rpc GetCustomer (GetCustomerRequest) returns (Customer);
+  rpc UpdateCustomer (UpdateCustomerRequest) returns (Customer);
+  rpc DeleteCustomer (DeleteCustomerRequest) returns (DeleteCustomerReply);
 }
 
 // Same values as the CHECK on orders.status in the database
@@ -94,7 +97,31 @@ message Customer {
   string first_name = 2;
   string last_name = 3;
   string username = 4;
+  Address address = 5;          // filled by GetCustomer and UpdateCustomer
+  string date_of_birth = 6;     // "yyyy-MM-dd", "" when unknown
+  string gender = 7;
 }
+
+message GetCustomerRequest {
+  int32 id = 1;
+}
+
+// Everything except the username, which cannot be changed
+message UpdateCustomerRequest {
+  int32 id = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string password = 4;          // "" = keep the current password
+  Address address = 5;
+  string date_of_birth = 6;     // "yyyy-MM-dd"
+  string gender = 7;
+}
+
+message DeleteCustomerRequest {
+  int32 id = 1;
+}
+
+message DeleteCustomerReply {}
 
 // One row of product
 message Product {

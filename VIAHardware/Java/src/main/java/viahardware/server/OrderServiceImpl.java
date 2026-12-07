@@ -8,11 +8,15 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import viahardware.grpc.CreateCustomerRequest;
 import viahardware.grpc.CreateOrderItem;
 import viahardware.grpc.CreateOrderRequest;
+import viahardware.grpc.DeleteCustomerReply;
+import viahardware.grpc.DeleteCustomerRequest;
+import viahardware.grpc.GetCustomerRequest;
 import viahardware.grpc.GetOrdersRequest;
 import viahardware.grpc.Order;
 import viahardware.grpc.OrderList;
 import viahardware.grpc.OrderServiceGrpc;
 import viahardware.grpc.OrderStatus;
+import viahardware.grpc.UpdateCustomerRequest;
 import viahardware.grpc.UpdateOrderStatusRequest;
 import viahardware.server.database.BusinessRuleException;
 import viahardware.server.database.NotFoundException;
@@ -143,6 +147,84 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
                 .setUsername(created.getUsername())
                 .build());
         responseObserver.onCompleted();
+    }
+
+    @Override
+    public void getCustomer(GetCustomerRequest request,
+                            StreamObserver<viahardware.grpc.Customer> responseObserver) {
+        Customer customer = users.findCustomerById(request.getId())
+                .orElseThrow(() -> new NotFoundException("Customer " + request.getId() + " does not exist"));
+
+        responseObserver.onNext(toGrpc(customer));
+        responseObserver.onCompleted();
+    }
+
+    // Changes everything except the username. An empty password keeps the current one.
+    @Override
+    public void updateCustomer(UpdateCustomerRequest request,
+                               StreamObserver<viahardware.grpc.Customer> responseObserver) {
+        Customer existing = users.findCustomerById(request.getId())
+                .orElseThrow(() -> new NotFoundException("Customer " + request.getId() + " does not exist"));
+
+        if (request.getFirstName().isBlank() || request.getLastName().isBlank()) {
+            throw invalid("First and last name are required");
+        }
+
+        Address address = new Address(
+                request.getAddress().getStreet().trim(),
+                request.getAddress().getCity().trim(),
+                parsePostalCode(request.getAddress().getPostalCode()));
+
+        String newPassword = request.getPassword().isEmpty()
+                ? null                                           // null = keep the saved hash
+                : passwordEncoder.encode(request.getPassword());
+
+        Customer changed = new Customer(
+                request.getFirstName().trim(),
+                request.getLastName().trim(),
+                existing.getUsername(),                          // the username never changes
+                newPassword,
+                address,
+                parseDateOfBirth(request.getDateOfBirth()),
+                request.getGender(),
+                existing.getCustomerId());
+
+        Customer updated = users.updateCustomer(changed);
+        log.info("Updated customer {} ({})", updated.getCustomerId(), updated.getUsername());
+
+        responseObserver.onNext(toGrpc(updated));
+        responseObserver.onCompleted();
+    }
+
+    @Override
+    public void deleteCustomer(DeleteCustomerRequest request,
+                               StreamObserver<DeleteCustomerReply> responseObserver) {
+        users.deleteCustomer(request.getId());
+        log.info("Deleted customer {}", request.getId());
+
+        responseObserver.onNext(DeleteCustomerReply.getDefaultInstance());
+        responseObserver.onCompleted();
+    }
+
+    // Model Customer -> the gRPC message (never sends the password)
+    private static viahardware.grpc.Customer toGrpc(Customer customer) {
+        return viahardware.grpc.Customer.newBuilder()
+                .setId(customer.getCustomerId())
+                .setFirstName(customer.getFirstName())
+                .setLastName(customer.getLastName())
+                .setUsername(customer.getUsername())
+                .setAddress(viahardware.grpc.Address.newBuilder()
+                        .setStreet(nullToEmpty(customer.getAddress().getStreet()))
+                        .setCity(nullToEmpty(customer.getAddress().getCity()))
+                        .setPostalCode(customer.getAddress().getPostalCode() == 0
+                                ? "" : String.valueOf(customer.getAddress().getPostalCode())))
+                .setDateOfBirth(customer.getDateOfBirth() == null ? "" : customer.getDateOfBirth().toString())
+                .setGender(nullToEmpty(customer.getGender()))
+                .build();
+    }
+
+    private static String nullToEmpty(String s) {
+        return s == null ? "" : s;
     }
 
     // Accepts "2026-12-01 14:30" and "2026-12-01T14:30" (what an HTML date-time input sends)

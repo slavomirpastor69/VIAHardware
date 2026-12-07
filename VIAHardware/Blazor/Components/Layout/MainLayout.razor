@@ -54,7 +54,8 @@
             </svg>
             @if (Auth.IsLoggedIn)
             {
-                <span>@Auth.User!.FirstName @Auth.User.LastName</span>
+                @* Click your name to see and change your account *@
+                <a class="shop-account" href="profile" title="My account">@Auth.User!.FirstName @Auth.User.LastName</a>
                 <button class="shop-logout" @onclick="LogOut">Log out</button>
             }
             else
