@@ -16,13 +16,14 @@ public class OrdersController : ControllerBase
         this.javaServer = javaServer;
     }
 
-    // GET api/orders
+    // GET api/orders             every order, newest first
+    // GET api/orders?today=true  only the orders placed today
     [HttpGet]
-    public async Task<IActionResult> GetAll()
+    public async Task<IActionResult> GetAll([FromQuery] bool today = false)
     {
         try
         {
-            OrderList reply = await javaServer.GetOrdersAsync(new GetOrdersRequest());
+            OrderList reply = await javaServer.GetOrdersAsync(new GetOrdersRequest { TodayOnly = today });
             return Ok(reply.Orders.Select(ToJson));
         }
         catch (RpcException e)

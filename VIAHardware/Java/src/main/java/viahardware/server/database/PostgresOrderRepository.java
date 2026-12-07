@@ -14,6 +14,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.sql.Types;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -119,16 +120,37 @@ public class PostgresOrderRepository implements OrderRepository {
     @Override
     @Transactional(readOnly = true) // both queries see the same data
     public List<Order> findAll() {
+        return findWhere("");
+    }
+
+    // "From midnight to the next midnight" instead of DATE(order_date) = ?, so PostgreSQL
+    // can use the index idx_orders_date
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findPlacedOn(LocalDate day) {
+        return findWhere("WHERE o.order_date >= ? AND o.order_date < ? ",
+                Timestamp.valueOf(day.atStartOfDay()),
+                Timestamp.valueOf(day.plusDays(1).atStartOfDay()));
+    }
+
+    // Loads the orders that match the WHERE clause (newest first) and their items.
+    // The items query reuses the same WHERE, so it only loads items of those orders.
+    private List<Order> findWhere(String where, Object... args) {
         Map<Integer, Order.Builder> orders = new LinkedHashMap<>();
-        jdbc.query(SELECT_ORDERS + "ORDER BY o.order_id", row -> {
+        jdbc.query(SELECT_ORDERS + where + "ORDER BY o.order_date DESC, o.order_id DESC", row -> {
             orders.put(row.getInt("order_id"), toOrderBuilder(row));
-        });
-        jdbc.query(SELECT_ITEMS + "ORDER BY oi.order_id, p.name", row -> {
+        }, args);
+        if (orders.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        jdbc.query(SELECT_ITEMS + "WHERE oi.order_id IN (SELECT o.order_id FROM orders o " + where + ") "
+                + "ORDER BY oi.order_id, p.name", row -> {
             Order.Builder order = orders.get(row.getInt("order_id"));
             if (order != null) {
                 order.addItems(toItem(row));
             }
-        });
+        }, args);
 
         List<Order> result = new ArrayList<>();
         for (Order.Builder order : orders.values()) {

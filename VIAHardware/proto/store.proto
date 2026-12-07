@@ -63,7 +63,11 @@ message CreateOrderRequest {
   repeated CreateOrderItem items = 5;
 }
 
-message GetOrdersRequest {}
+// Employees see every order, newest first.
+// today_only = true: only the orders placed today (the Java server decides what "today" is).
+message GetOrdersRequest {
+  bool today_only = 1;
+}
 
 message OrderList {
   repeated Order orders = 1;

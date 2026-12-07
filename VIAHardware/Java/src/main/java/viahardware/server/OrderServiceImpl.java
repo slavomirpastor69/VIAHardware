@@ -29,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Optional;
 
 // Implements OrderService from store.proto.
@@ -85,8 +86,13 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
 
     @Override
     public void getOrders(GetOrdersRequest request, StreamObserver<OrderList> responseObserver) {
+        // Today is the date on the Java server, the same clock that fills order_date (NOW())
+        List<Order> found = request.getTodayOnly()
+                ? orders.findPlacedOn(LocalDate.now())
+                : orders.findAll();
+
         responseObserver.onNext(OrderList.newBuilder()
-                .addAllOrders(orders.findAll())
+                .addAllOrders(found)
                 .build());
         responseObserver.onCompleted();
     }
