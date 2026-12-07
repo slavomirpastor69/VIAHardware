@@ -1,0 +1,304 @@
+@page "/profile"
+@using System.Globalization
+@inject AuthState Auth
+@inject CartState Cart
+@inject HttpClient Http
+@inject NavigationManager Nav
+
+<PageTitle>My account</PageTitle>
+
+@* The logged-in customer's own information. Edit changes everything except the username,
+   Delete removes the account after an extra confirmation. *@
+<div class="register-page">
+    <div class="register-card">
+        @if (!Auth.IsCustomer)
+        {
+            <h1 class="register-title">My account</h1>
+            <p class="register-subtitle">Please <a href="login">log in</a> as a customer to see your account.</p>
+        }
+        else if (profile == null)
+        {
+            <h1 class="register-title">My account</h1>
+            <p class="register-subtitle">@(loadError ?? "Loading...")</p>
+        }
+        else if (!editing)
+        {
+            <h1 class="register-title">My account</h1>
+            <p class="register-subtitle">Your personal information.</p>
+            <hr class="register-line" />
+
+            <dl class="profile-info">
+                <dt>Name</dt>         <dd>@profile.FirstName @profile.LastName</dd>
+                <dt>Username</dt>     <dd>@profile.Username</dd>
+                <dt>Street</dt>       <dd>@Show(profile.Street)</dd>
+                <dt>City</dt>         <dd>@Show(profile.City)</dd>
+                <dt>Postal code</dt>  <dd>@Show(profile.PostalCode)</dd>
+                <dt>Birthdate</dt>    <dd>@Show(profile.DateOfBirth)</dd>
+                <dt>Gender</dt>       <dd>@Show(profile.Gender)</dd>
+            </dl>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <p class="register-message" style="color:@(success ? "green" : "#e50000")">@message</p>
+            }
+
+            @if (confirmingDelete)
+            {
+                @* The extra confirmation before the account is really deleted *@
+                <div class="profile-confirm" role="alertdialog" aria-labelledby="confirm-title">
+                    <p id="confirm-title"><strong>Delete your account?</strong></p>
+                    <p>This removes your account for good and logs you out. It cannot be undone.</p>
+                    <div class="profile-buttons">
+                        <button class="profile-danger" @onclick="DeleteAccount" disabled="@busy">Yes, delete my account</button>
+                        <button class="profile-secondary" @onclick="() => confirmingDelete = false" disabled="@busy">Cancel</button>
+                    </div>
+                </div>
+            }
+            else
+            {
+                <div class="profile-buttons">
+                    <button class="register-button" @onclick="StartEditing">Edit</button>
+                    <button class="profile-danger" @onclick="AskToDelete">Delete account</button>
+                </div>
+            }
+        }
+        else
+        {
+            <h1 class="register-title">Edit account</h1>
+            <p class="register-subtitle">Change your information. Your username stays the same.</p>
+            <hr class="register-line" />
+
+            <div class="register-grid">
+                <div class="register-field full">
+                    <label>Name</label>
+                    <div class="register-pair">
+                        <input class="register-input" placeholder="First" @bind="firstName" />
+                        <input class="register-input" placeholder="Last" @bind="lastName" />
+                    </div>
+                </div>
+
+                <div class="register-field">
+                    <label>Username</label>
+                    <input class="register-input" value="@profile.Username" disabled />
+                </div>
+
+                <div class="register-field">
+                    <label>New password</label>
+                    <input class="register-input" type="password" @bind="password" autocomplete="new-password"
+                           placeholder="Leave empty to keep" />
+                </div>
+
+                <div class="register-field full">
+                    <label>Street</label>
+                    <input class="register-input" @bind="street" />
+                </div>
+
+                <div class="register-field">
+                    <label>City</label>
+                    <input class="register-input" @bind="city" />
+                </div>
+
+                <div class="register-field">
+                    <label>Postal code</label>
+                    <input class="register-input" @bind="postalCode" inputmode="numeric" />
+                </div>
+
+                <div class="register-field">
+                    <label>Birthdate</label>
+                    <input class="register-input" type="date" @bind="dateOfBirth" />
+                </div>
+
+                <div class="register-field">
+                    <label>Gender</label>
+                    <div class="register-radios">
+                        @foreach (string option in genders)
+                        {
+                            <label class="register-radio">
+                                <input type="radio" name="gender" checked="@(gender == option)" @onchange="() => gender = option" />
+                                @option
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+
+            @if (!string.IsNullOrEmpty(message))
+            {
+                <p class="register-message" style="color:#e50000">@message</p>
+            }
+
+            <div class="profile-buttons">
+                <button class="register-button" @onclick="SaveChanges" disabled="@busy">Save changes</button>
+                <button class="profile-secondary" @onclick="CancelEditing" disabled="@busy">Cancel</button>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly string[] genders = { "Male", "Female", "Other" };
+
+    private CustomerProfile? profile;
+    private string? loadError;
+
+    private bool editing;
+    private bool confirmingDelete;
+    private bool busy;
+
+    private string? message;
+    private bool success;
+
+    // Edit form fields, filled from the profile when Edit is pressed
+    private string firstName = "";
+    private string lastName = "";
+    private string password = "";
+    private string street = "";
+    private string city = "";
+    private string postalCode = "";
+    private DateTime? dateOfBirth;
+    private string gender = "";
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (!Auth.IsCustomer)
+        {
+            return;
+        }
+
+        try
+        {
+            HttpResponseMessage response = await Http.GetAsync($"api/customers/{Auth.User!.UserId}");
+            if (response.IsSuccessStatusCode)
+            {
+                profile = await response.Content.ReadFromJsonAsync<CustomerProfile>();
+            }
+            else
+            {
+                loadError = await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            loadError = "Could not connect to the Web API: " + e.Message;
+        }
+    }
+
+    private static string Show(string value) => string.IsNullOrWhiteSpace(value) ? "-" : value;
+
+    private void StartEditing()
+    {
+        firstName = profile!.FirstName;
+        lastName = profile.LastName;
+        password = "";
+        street = profile.Street;
+        city = profile.City;
+        postalCode = profile.PostalCode;
+        dateOfBirth = DateTime.TryParseExact(profile.DateOfBirth, "yyyy-MM-dd", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out DateTime parsed) ? parsed : null;
+        gender = profile.Gender;
+
+        message = null;
+        editing = true;
+    }
+
+    private void CancelEditing()
+    {
+        message = null;
+        editing = false;
+    }
+
+    private async Task SaveChanges()
+    {
+        if (string.IsNullOrWhiteSpace(firstName) ||
+            string.IsNullOrWhiteSpace(lastName) ||
+            string.IsNullOrWhiteSpace(street) ||
+            string.IsNullOrWhiteSpace(city) ||
+            string.IsNullOrWhiteSpace(postalCode) ||
+            dateOfBirth == null ||
+            string.IsNullOrWhiteSpace(gender))
+        {
+            message = "Please fill in all fields (the password may stay empty).";
+            return;
+        }
+
+        var request = new
+        {
+            firstName,
+            lastName,
+            password,              // "" = keep the current password
+            street,
+            city,
+            postalCode,
+            dateOfBirth = dateOfBirth.Value.ToString("yyyy-MM-dd"),
+            gender
+        };
+
+        busy = true;
+        try
+        {
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"api/customers/{profile!.Id}", request);
+            if (response.IsSuccessStatusCode)
+            {
+                profile = await response.Content.ReadFromJsonAsync<CustomerProfile>();
+
+                // The navbar shows the name, so tell it about the new one
+                LoggedInUser user = Auth.User!;
+                Auth.LogIn(user with { FirstName = profile!.FirstName, LastName = profile.LastName });
+
+                editing = false;
+                success = true;
+                message = "Your information was saved.";
+            }
+            else
+            {
+                message = await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            message = "Could not connect to the Web API: " + e.Message;
+        }
+        finally
+        {
+            password = "";
+            busy = false;
+        }
+    }
+
+    private void AskToDelete()
+    {
+        message = null;
+        confirmingDelete = true;
+    }
+
+    private async Task DeleteAccount()
+    {
+        busy = true;
+        try
+        {
+            HttpResponseMessage response = await Http.DeleteAsync($"api/customers/{profile!.Id}");
+            if (response.IsSuccessStatusCode)
+            {
+                Cart.Clear();
+                Auth.LogOut();
+                Nav.NavigateTo("");
+                return;
+            }
+
+            // e.g. 409 when the customer still has orders
+            confirmingDelete = false;
+            success = false;
+            message = await response.Content.ReadAsStringAsync();
+        }
+        catch (HttpRequestException e)
+        {
+            confirmingDelete = false;
+            success = false;
+            message = "Could not connect to the Web API: " + e.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}
