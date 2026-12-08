@@ -1,4 +1,4 @@
-package viahardware.server;
+package viahardware.server.service;
 
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
@@ -8,8 +8,8 @@ import viahardware.grpc.AuthServiceGrpc;
 import viahardware.grpc.LoginReply;
 import viahardware.grpc.LoginRequest;
 import viahardware.grpc.Role;
-import viahardware.server.database.UserRepository;
-import viahardware.server.model.User.UserAccount;
+import viahardware.server.data.UserRepository;
+import viahardware.server.model.UserAccount;
 
 import java.util.Optional;
 

@@ -1,13 +1,15 @@
-package viahardware.server.database;
+package viahardware.server.data;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import viahardware.server.model.User.Address;
-import viahardware.server.model.User.Customer;
-import viahardware.server.model.User.UserAccount;
+import viahardware.server.model.Address;
+import viahardware.server.model.Customer;
+import viahardware.server.model.UserAccount;
+import viahardware.server.exception.BusinessRuleException;
+import viahardware.server.exception.NotFoundException;
 
 import java.util.Optional;
 

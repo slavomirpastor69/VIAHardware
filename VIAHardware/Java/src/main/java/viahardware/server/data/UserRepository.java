@@ -1,7 +1,7 @@
-package viahardware.server.database;
+package viahardware.server.data;
 
-import viahardware.server.model.User.Customer;
-import viahardware.server.model.User.UserAccount;
+import viahardware.server.model.Customer;
+import viahardware.server.model.UserAccount;
 
 import java.util.Optional;
 

@@ -1,4 +1,4 @@
-package viahardware.server;
+package viahardware.server.service;
 
 import io.grpc.stub.StreamObserver;
 import org.springframework.grpc.server.service.GrpcService;
@@ -9,8 +9,8 @@ import viahardware.grpc.GetProductsRequest;
 import viahardware.grpc.Product;
 import viahardware.grpc.ProductList;
 import viahardware.grpc.ProductServiceGrpc;
-import viahardware.server.database.NotFoundException;
-import viahardware.server.database.ProductRepository;
+import viahardware.server.exception.NotFoundException;
+import viahardware.server.data.ProductRepository;
 
 // Implements ProductService from store.proto: categories and products, read only.
 // Errors are not caught here: GrpcConfig turns any exception into the right gRPC status.

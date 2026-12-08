@@ -1,4 +1,4 @@
-package viahardware.server.database;
+package viahardware.server.config;
 
 import org.springframework.beans.factory.InitializingBean;
 import org.springframework.beans.factory.annotation.Value;

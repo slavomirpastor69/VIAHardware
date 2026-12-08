@@ -1,4 +1,4 @@
-package viahardware.server;
+package viahardware.server.config;
 
 import io.grpc.Status;
 import io.grpc.StatusException;
@@ -11,8 +11,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.grpc.server.exception.GrpcExceptionHandler;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import viahardware.server.database.BusinessRuleException;
-import viahardware.server.database.NotFoundException;
+import viahardware.server.exception.BusinessRuleException;
+import viahardware.server.exception.NotFoundException;
 
 // Objects that Spring creates once and gives to every class that asks for them.
 @Configuration

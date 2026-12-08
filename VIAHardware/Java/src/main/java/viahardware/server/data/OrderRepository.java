@@ -1,4 +1,4 @@
-package viahardware.server.database;
+package viahardware.server.data;
 
 import viahardware.grpc.CreateOrderItem;
 import viahardware.grpc.Order;

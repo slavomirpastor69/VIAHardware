@@ -1,4 +1,4 @@
-package viahardware.server.model.User;
+package viahardware.server.model;
 
 import java.time.LocalDate;
 import java.time.Period;

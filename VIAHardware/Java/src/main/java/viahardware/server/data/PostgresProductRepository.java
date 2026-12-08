@@ -1,4 +1,4 @@
-package viahardware.server.database;
+package viahardware.server.data;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;

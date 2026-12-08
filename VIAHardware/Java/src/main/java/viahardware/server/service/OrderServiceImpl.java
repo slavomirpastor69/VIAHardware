@@ -1,4 +1,4 @@
-package viahardware.server;
+package viahardware.server.service;
 
 import io.grpc.stub.StreamObserver;
 import org.slf4j.Logger;
@@ -18,12 +18,13 @@ import viahardware.grpc.OrderServiceGrpc;
 import viahardware.grpc.OrderStatus;
 import viahardware.grpc.UpdateCustomerRequest;
 import viahardware.grpc.UpdateOrderStatusRequest;
-import viahardware.server.database.BusinessRuleException;
-import viahardware.server.database.NotFoundException;
-import viahardware.server.database.OrderRepository;
-import viahardware.server.database.UserRepository;
-import viahardware.server.model.User.Address;
-import viahardware.server.model.User.Customer;
+import viahardware.server.exception.BusinessRuleException;
+import viahardware.server.exception.NotFoundException;
+import viahardware.server.data.OrderRepository;
+import viahardware.server.data.UserRepository;
+import viahardware.server.logic.OrderStatusRules;
+import viahardware.server.model.Address;
+import viahardware.server.model.Customer;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
