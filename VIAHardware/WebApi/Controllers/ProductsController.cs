@@ -60,6 +60,7 @@ public class ProductsController : ControllerBase
         p.Brand,
         Description = p.Description == "" ? null : p.Description,
         ImageUrl = p.ImageUrl == "" ? null : p.ImageUrl,
+        ImageSource = p.ImageSource == "" ? null : p.ImageSource,
         p.Price,
         p.Stock,
         p.Reserved,
