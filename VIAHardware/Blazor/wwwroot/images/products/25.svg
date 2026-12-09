@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" width="400" height="300">
+  <defs><radialGradient id="a"><stop offset="0" stop-color="#fff"/><stop offset="0.45" stop-color="#ffb547"/><stop offset="1" stop-color="#ffb547" stop-opacity="0.85"/></radialGradient></defs>
+  <circle cx="200" cy="150" r="128" fill="#e9d6f5" opacity="0.55"/>
+  <ellipse cx="200" cy="262" rx="130" ry="9" fill="#000" opacity="0.08"/>
+  <circle cx="200" cy="140" r="92" fill="#f6f6f6" stroke="#ddd" stroke-width="3"/>
+  <circle cx="200" cy="140" r="76" fill="url(#a)" />
+  <rect x="140" y="226" width="120" height="28" rx="12" fill="#eee" stroke="#d5d5d5" stroke-width="2"/>
+  <text x="200" y="247" font-family="Segoe UI, Arial, sans-serif" font-size="17" font-weight="700" fill="#ff8a3d" text-anchor="middle" >06:30</text>
+</svg>
