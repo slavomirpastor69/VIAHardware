@@ -1,0 +1,142 @@
+@page "/my-orders"
+@inject AuthState Auth
+@inject HttpClient Http
+
+<PageTitle>My orders</PageTitle>
+
+<div class="my-orders-page">
+    <h1>My orders</h1>
+
+    @if (!Auth.IsCustomer)
+    {
+        <p>Please <a href="login">log in</a> as a customer to see your orders.</p>
+    }
+    else if (error != null)
+    {
+        <p class="my-orders-error">@error</p>
+    }
+    else if (orders == null)
+    {
+        <p>Loading...</p>
+    }
+    else if (orders.Count == 0)
+    {
+        <p>You have not placed any orders yet. <a href="">Start shopping</a></p>
+    }
+    else
+    {
+        <section class="my-orders-group">
+            <h2 class="my-orders-heading">Active orders (@Active.Count)</h2>
+            @if (Active.Count == 0)
+            {
+                <p class="my-orders-empty">You have no active orders right now.</p>
+            }
+            @foreach (OrderView order in Active)
+            {
+                @Card(order)
+            }
+        </section>
+
+        <section class="my-orders-group">
+            <h2 class="my-orders-heading">Order history (@History.Count)</h2>
+            @if (History.Count == 0)
+            {
+                <p class="my-orders-empty">No past orders yet.</p>
+            }
+            @foreach (OrderView order in History)
+            {
+                @Card(order)
+            }
+        </section>
+    }
+</div>
+
+@code {
+    private List<OrderView>? orders;
+    private string? error;
+    
+    private static bool IsActive(OrderView o) => o.Status is "Pending" or "Accepted";
+    
+    private List<OrderView> Active => orders!
+        .Where(IsActive)
+        .OrderBy(o => o.PickupTime)
+        .ToList();
+    
+    private List<OrderView> History => orders!
+        .Where(o => !IsActive(o))
+        .ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        // Only customers have orders
+        if (!Auth.IsCustomer)
+        {
+            return;
+        }
+
+        try
+        {
+            orders = await Http.GetFromJsonAsync<List<OrderView>>(
+                $"api/orders?customerId={Auth.User!.UserId}");
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Could not load your orders: " + e.Message;
+        }
+    }
+
+    // One order as a card. Used by both sections, so the card is only written once.
+    private RenderFragment Card(OrderView order) => @<article class="my-order-card">
+        <header class="my-order-head">
+            <div>
+                <h3>Order #@order.Id</h3>
+                <p class="my-order-meta">Placed @order.OrderDate</p>
+            </div>
+            <span class="my-order-status status-@order.Status.ToLowerInvariant()">@order.Status</span>
+        </header>
+
+        <p class="my-order-explain">@Explain(order.Status)</p>
+
+        @if (order.PickupTime != null)
+        {
+            <p><strong>Pickup:</strong> @order.PickupTime</p>
+        }
+        @if (order.DeclineReason != null)
+        {
+            <p class="my-order-reason"><strong>Reason:</strong> @order.DeclineReason</p>
+        }
+
+        <table class="my-order-items">
+            <thead>
+                <tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr>
+            </thead>
+            <tbody>
+                @foreach (OrderItemView item in order.Items)
+                {
+                    <tr>
+                        <td>@item.ProductName</td>
+                        <td>@item.Quantity</td>
+                        <td>@Money(item.UnitPrice)</td>
+                        <td>@Money(item.UnitPrice * item.Quantity)</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                <tr><td colspan="3">Total</td><td>@Money(order.Total)</td></tr>
+            </tfoot>
+        </table>
+    </article>;
+    
+    private static string Explain(string status) => status switch
+    {
+        "Pending" => "Waiting for the shop to confirm your order.",
+        "Accepted" => "Your order is confirmed. Pick it up in the shop at the pickup time.",
+        "Declined" => "The shop could not accept this order.",
+        "Completed" => "You picked up this order.",
+        "Cancelled" => "You cancelled this order.",
+        _ => ""
+    };
+
+    // Same format as the cart page
+    private static string Money(double amount) => amount.ToString("0.00") + " DKK";
+}

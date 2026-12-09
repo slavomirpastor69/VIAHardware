@@ -18,12 +18,17 @@ public class OrdersController : ControllerBase
 
     // GET api/orders             every order, newest first
     // GET api/orders?today=true  only the orders placed today
+    // GET api/orders?customerId=3    order history of one customer, newest first
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] bool today = false)
+    public async Task<IActionResult> GetAll([FromQuery] bool today = false, [FromQuery] int customerId = 0)
     {
         try
         {
-            OrderList reply = await javaServer.GetOrdersAsync(new GetOrdersRequest { TodayOnly = today });
+            OrderList reply = await javaServer.GetOrdersAsync(new GetOrdersRequest
+            {
+                TodayOnly = today, 
+                CustomerId = customerId
+            });
             return Ok(reply.Orders.Select(ToJson));
         }
         catch (RpcException e)
