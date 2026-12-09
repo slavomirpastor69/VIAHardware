@@ -139,6 +139,7 @@ message Product {
   int32 stock = 8;
   int32 reserved = 9;           // reserved by open orders, stock - reserved can still be bought
   repeated Specification specifications = 10;  // detailed specification, only filled by GetProduct
+  string image_source = 11;     // web page the picture comes from, "" when empty in the database
 }
 
 // One row of product_specification, e.g. "Screen size" = "27 inch"

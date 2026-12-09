@@ -12,6 +12,10 @@
                 <span>@Product.Brand</span>
             }
         </div>
+        @if (Product.ImageSourceSite != null)
+        {
+            <span class="image-source">Source: @Product.ImageSourceSite</span>
+        }
         <div class="product-info">
             <span class="product-brand">@Product.Brand</span>
             <span class="product-name">@Product.Name</span>

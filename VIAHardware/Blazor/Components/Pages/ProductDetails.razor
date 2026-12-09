@@ -25,14 +25,24 @@ else
     </nav>
 
     <div class="product-details">
-        <div class="product-details-image">
-            @if (product.ImageUrl != null)
+        <div class="product-details-media">
+            <div class="product-details-image">
+                @if (product.ImageUrl != null)
+                {
+                    <img src="@product.ImageUrl" alt="@product.Name" />
+                }
+                else
+                {
+                    <span>@product.Brand</span>
+                }
+            </div>
+
+            @* Where the picture comes from, under the picture *@
+            @if (product.ImageSourceSite != null)
             {
-                <img src="@product.ImageUrl" alt="@product.Name" />
-            }
-            else
-            {
-                <span>@product.Brand</span>
+                <p class="image-source">
+                    Source: <a href="@product.ImageSource" target="_blank" rel="noopener noreferrer">@product.ImageSourceSite</a>
+                </p>
             }
         </div>
 

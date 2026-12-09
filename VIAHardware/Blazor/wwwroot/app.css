@@ -963,6 +963,24 @@ main {
     object-fit: contain;
 }
 
+/* "Source: site.com" under a product picture */
+.image-source {
+    display: block;
+    padding: 4px 14px 0;
+    font-size: 11px;
+    color: #8a93a6;
+}
+
+.product-details-media .image-source {
+    margin: 6px 0 0;
+    padding: 0;
+    font-size: 12px;
+}
+
+.image-source a {
+    color: inherit;
+}
+
 .product-info {
     display: flex;
     flex-direction: column;
