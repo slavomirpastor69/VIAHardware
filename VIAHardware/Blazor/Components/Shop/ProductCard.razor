@@ -1,0 +1,32 @@
+@* One product in a grid: picture, name, price and an Add to cart button.
+   Used on the home page and the category pages. *@
+<div class="product-card">
+    <a class="product-card-link" href="@($"product/{Product.Id}")">
+        <div class="product-image">
+            @if (Product.ImageUrl != null)
+            {
+                <img src="@Product.ImageUrl" alt="@Product.Name" />
+            }
+            else
+            {
+                <span>@Product.Brand</span>
+            }
+        </div>
+        <div class="product-info">
+            <span class="product-brand">@Product.Brand</span>
+            <span class="product-name">@Product.Name</span>
+            <span class="product-price">@Product.Price.ToString("0.00") DKK</span>
+            <span class="product-stock @(Product.Available > 0 ? "in" : "out")">
+                @(Product.Available > 0 ? "In stock" : "Out of stock")
+            </span>
+        </div>
+    </a>
+
+    <div class="product-card-actions">
+        <AddToCartButton Product="Product" />
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public ProductView Product { get; set; } = default!;
+}

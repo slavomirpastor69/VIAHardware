@@ -3,8 +3,8 @@
 
 @* Employee: orders with Accept / Decline / Completed.
    Mode picks what is shown:
-     All           every order
-     Today         orders placed today
+     All           every order, newest first
+     Today         orders placed today (filtered by the Java server)
      PickupDates   every order, grouped under its pickup date (earliest first) *@
 
 <div class="orders-toolbar">
@@ -36,20 +36,14 @@ else if (Mode == OrdersMode.PickupDates)
         @Table(group.OrderBy(o => o.PickupTime))
     }
 }
+else if (orders.Count == 0)
+{
+    <p>@(Mode == OrdersMode.Today ? "No orders placed today yet." : "No orders.")</p>
+}
 else
 {
-    var shown = Mode == OrdersMode.Today
-        ? orders.Where(o => DatePart(o.OrderDate) == Today).ToList()
-        : orders;
-
-    @if (shown.Count == 0)
-    {
-        <p>No orders.</p>
-    }
-    else
-    {
-        @Table(shown)
-    }
+    @* The Web API already sends them newest first *@
+    @Table(orders)
 }
 
 @code {
@@ -67,8 +61,6 @@ else
     private string? message;
     private bool success;
     private readonly CancellationTokenSource cts = new();
-
-    private static string Today => DateTime.Today.ToString("yyyy-MM-dd");
 
     // "2026-12-01 14:30" -> "2026-12-01"
     private static string? DatePart(string? dateTime) =>
@@ -150,7 +142,8 @@ else
     {
         try
         {
-            orders = await Http.GetFromJsonAsync<List<OrderView>>("api/orders");
+            string url = Mode == OrdersMode.Today ? "api/orders?today=true" : "api/orders";
+            orders = await Http.GetFromJsonAsync<List<OrderView>>(url);
         }
         catch (HttpRequestException e)
         {

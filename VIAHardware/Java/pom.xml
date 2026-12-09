@@ -4,55 +4,49 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
   <modelVersion>4.0.0</modelVersion>
 
+  <!-- Spring Boot picks matching versions for Spring, gRPC, protobuf and the PostgreSQL driver -->
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.0</version>
+    <relativePath/>
+  </parent>
+
   <groupId>viahardware</groupId>
   <artifactId>VIAHardware</artifactId>
   <version>1.0</version>
 
   <properties>
-    <maven.compiler.release>17</maven.compiler.release>
-    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <grpc.version>1.68.1</grpc.version>
-    <protobuf.version>3.25.5</protobuf.version>
+    <java.version>17</java.version>
   </properties>
 
   <dependencies>
+    <!-- gRPC server on port 9090: Spring starts it and adds every @GrpcService -->
     <dependency>
-      <groupId>io.grpc</groupId>
-      <artifactId>grpc-netty-shaded</artifactId>
-      <version>${grpc.version}</version>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-grpc-server</artifactId>
     </dependency>
-    <dependency>
-      <groupId>io.grpc</groupId>
-      <artifactId>grpc-protobuf</artifactId>
-      <version>${grpc.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>io.grpc</groupId>
-      <artifactId>grpc-stub</artifactId>
-      <version>${grpc.version}</version>
-    </dependency>
-    <dependency>
-      <groupId>com.google.protobuf</groupId>
-      <artifactId>protobuf-java</artifactId>
-      <version>${protobuf.version}</version>
-    </dependency>
-    <!-- lets tools like Postman / grpcurl discover the service without the .proto file -->
+    <!-- reflection service, so Postman / grpcurl can list the methods without the .proto file.
+         Spring registers it by itself when this library is present -->
     <dependency>
       <groupId>io.grpc</groupId>
       <artifactId>grpc-services</artifactId>
-      <version>${grpc.version}</version>
+    </dependency>
+    <!-- JdbcTemplate, connection pool (Hikari) and @Transactional -->
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-jdbc</artifactId>
     </dependency>
     <!-- PostgreSQL JDBC driver -->
     <dependency>
       <groupId>org.postgresql</groupId>
       <artifactId>postgresql</artifactId>
-      <version>42.7.4</version>
+      <scope>runtime</scope>
     </dependency>
-    <!-- BCrypt password hashing for register and login -->
+    <!-- BCryptPasswordEncoder for register and login (only the crypto part of Spring Security) -->
     <dependency>
-      <groupId>org.mindrot</groupId>
-      <artifactId>jbcrypt</artifactId>
-      <version>0.4</version>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-crypto</artifactId>
     </dependency>
     <!-- needed by the generated gRPC code on Java 9+ -->
     <dependency>
@@ -73,16 +67,17 @@
       </extension>
     </extensions>
     <plugins>
-      <!-- generates Java classes from ../proto/store.proto on every build -->
+      <!-- generates Java classes from ../proto/store.proto on every build.
+           protobuf-java.version and grpc-java.version come from Spring Boot -->
       <plugin>
         <groupId>org.xolstice.maven.plugins</groupId>
         <artifactId>protobuf-maven-plugin</artifactId>
         <version>0.6.1</version>
         <configuration>
           <protoSourceRoot>${project.basedir}/../proto</protoSourceRoot>
-          <protocArtifact>com.google.protobuf:protoc:${protobuf.version}:exe:${os.detected.classifier}</protocArtifact>
+          <protocArtifact>com.google.protobuf:protoc:${protobuf-java.version}:exe:${os.detected.classifier}</protocArtifact>
           <pluginId>grpc-java</pluginId>
-          <pluginArtifact>io.grpc:protoc-gen-grpc-java:${grpc.version}:exe:${os.detected.classifier}</pluginArtifact>
+          <pluginArtifact>io.grpc:protoc-gen-grpc-java:${grpc-java.version}:exe:${os.detected.classifier}</pluginArtifact>
         </configuration>
         <executions>
           <execution>
@@ -93,14 +88,10 @@
           </execution>
         </executions>
       </plugin>
-      <!-- lets you start the server with: mvn compile exec:java -->
+      <!-- lets you start the server with: mvn spring-boot:run -->
       <plugin>
-        <groupId>org.codehaus.mojo</groupId>
-        <artifactId>exec-maven-plugin</artifactId>
-        <version>3.1.0</version>
-        <configuration>
-          <mainClass>viahardware.server.Main</mainClass>
-        </configuration>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
     </plugins>
   </build>

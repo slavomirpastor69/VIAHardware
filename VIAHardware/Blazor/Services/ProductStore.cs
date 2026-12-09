@@ -15,6 +15,12 @@ public class ProductStore
         this.http = http;
     }
 
+    // Every product, for the home page
+    public async Task<List<ProductView>> GetAllAsync()
+    {
+        return await http.GetFromJsonAsync<List<ProductView>>("api/products") ?? new();
+    }
+
     // All products in one category
     public async Task<List<ProductView>> GetByCategoryAsync(int categoryId)
     {

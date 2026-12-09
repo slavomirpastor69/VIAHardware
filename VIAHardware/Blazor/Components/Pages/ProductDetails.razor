@@ -1,6 +1,4 @@
 @page "/product/{Id:int}"
-@inject AuthState Auth
-@inject NavigationManager Nav
 @inject CategoryStore Categories
 @inject ProductStore Products
 
@@ -47,6 +45,8 @@ else
                 @(product.Available > 0 ? $"In stock ({product.Available} available)" : "Out of stock")
             </p>
 
+            <AddToCartButton Product="product" CssClass="large" />
+
             <p class="product-details-description">
                 @(product.Description ?? "No description yet.")
             </p>
@@ -92,13 +92,6 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
-        // Only logged-in users can see this page
-        if (!Auth.IsLoggedIn)
-        {
-            Nav.NavigateTo("/");
-            return;
-        }
-
         product = null;
         notFound = false;
         error = null;

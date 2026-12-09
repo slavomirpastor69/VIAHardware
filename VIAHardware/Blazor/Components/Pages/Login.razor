@@ -1,6 +1,7 @@
-@page "/"
+@page "/login"
 @inject HttpClient Http
 @inject AuthState Auth
+@inject CartState Cart
 @inject NavigationManager Nav
 
 <PageTitle>Log in</PageTitle>
@@ -18,6 +19,11 @@
         </div>
 
         <h2 class="login-heading">Sign In</h2>
+
+        @if (Cart.PendingProduct != null)
+        {
+            <p class="login-note">Log in to add <strong>@Cart.PendingProduct.Name</strong> to your cart.</p>
+        }
 
         <EditForm Model="form" OnSubmit="LogIn">
             <InputText class="login-input" placeholder="Username" @bind-Value="form.Username" autocomplete="username" />
@@ -50,6 +56,9 @@
         public string Password { get; set; } = "";
         public bool RememberMe { get; set; }
     }
+
+    // The page to go back to after logging in, e.g. login?returnUrl=category%2F3
+    [SupplyParameterFromQuery] public string? ReturnUrl { get; set; }
 
     private readonly LoginForm form = new();
     private string? error;
@@ -102,9 +111,29 @@
         }
     }
 
-    // Customers go to the shop, employees to the orders
+    // Employees go to the orders. Customers go back to the page they came from,
+    // with the product they tried to add now in the cart.
     private void GoToStartPage()
     {
-        Nav.NavigateTo(Auth.IsEmployee ? "employee" : "customer");
+        ProductView? pending = Cart.PendingProduct;
+        Cart.PendingProduct = null;
+
+        if (Auth.IsEmployee)
+        {
+            Nav.NavigateTo("employee");
+            return;
+        }
+
+        if (pending != null)
+        {
+            Cart.Add(pending);
+        }
+
+        Nav.NavigateTo(IsLocalPath(ReturnUrl) ? ReturnUrl! : "");
     }
+
+    // Only pages on this site, never another website
+    private static bool IsLocalPath(string? url) =>
+        !string.IsNullOrEmpty(url) && !url.Contains("://") && !url.StartsWith("//") && !url.StartsWith("/\\")
+        && !url.StartsWith("login", StringComparison.OrdinalIgnoreCase);
 }

@@ -1,22 +1,6 @@
 @page "/about"
-@inject AuthState Auth
-@inject NavigationManager Nav
 
 <PageTitle>About</PageTitle>
 
-@if (Auth.IsLoggedIn)
-{
-    <h1>About VIAHardware</h1>
-    <p>VIAHardware sells products for the kitchen, living room and bedroom, plus PC equipment, cables and accessories. Order online and pick up your order in the shop.</p>
-}
-
-@code {
-    protected override void OnInitialized()
-    {
-        // Only logged-in users can see this page
-        if (!Auth.IsLoggedIn)
-        {
-            Nav.NavigateTo("/");
-        }
-    }
-}
+<h1 class="page-title">About VIAHardware</h1>
+<p>VIAHardware sells products for the kitchen, living room and bedroom, plus PC equipment, cables and accessories. Order online and pick up your order in the shop.</p>

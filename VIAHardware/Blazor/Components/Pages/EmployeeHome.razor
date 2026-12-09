@@ -35,7 +35,7 @@
         // Only logged-in employees can see this page
         if (!Auth.IsEmployee)
         {
-            Nav.NavigateTo("/");
+            Nav.NavigateTo("login");
         }
     }
 }

@@ -1,4 +1,4 @@
-package viahardware.server;
+package viahardware.server.logic;
 
 import viahardware.grpc.OrderStatus;
 

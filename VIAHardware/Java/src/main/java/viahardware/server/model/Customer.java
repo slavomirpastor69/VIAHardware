@@ -1,4 +1,4 @@
-package viahardware.server.model.User;
+package viahardware.server.model;
 
 import java.time.LocalDate;
 import java.time.Period;
@@ -21,7 +21,7 @@ public class Customer
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
         this.customerId = customerId;
-        age = Period.between(dateOfBirth, LocalDate.now()).getYears();
+        age = dateOfBirth == null ? 0 : Period.between(dateOfBirth, LocalDate.now()).getYears();
     }
 
     public Customer(String firstName, String lastName, String username, String password, Address address,
@@ -34,7 +34,7 @@ public class Customer
         this.address = address;
         this.dateOfBirth = dateOfBirth;
         this.gender = gender;
-        age = Period.between(dateOfBirth, LocalDate.now()).getYears();
+        age = dateOfBirth == null ? 0 : Period.between(dateOfBirth, LocalDate.now()).getYears();
     }
 
     public int getCustomerId()

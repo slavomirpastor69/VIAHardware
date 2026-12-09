@@ -1,4 +1,4 @@
-package viahardware.server.database;
+package viahardware.server.exception;
 
 // The request is valid, but the current data does not allow it,
 // e.g. not enough stock. The gRPC service turns it into FAILED_PRECONDITION

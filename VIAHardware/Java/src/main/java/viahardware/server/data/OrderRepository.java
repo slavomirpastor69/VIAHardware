@@ -1,9 +1,10 @@
-package viahardware.server.database;
+package viahardware.server.data;
 
 import viahardware.grpc.CreateOrderItem;
 import viahardware.grpc.Order;
 import viahardware.grpc.OrderStatus;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -15,7 +16,11 @@ public interface OrderRepository {
     // Saves a click-and-collect order and its items and reserves the stock, all or nothing.
     Order create(int customerId, LocalDateTime pickupTime, List<CreateOrderItem> items);
 
+    // Every order, newest first
     List<Order> findAll();
+
+    // The orders placed on that day (order_date), newest first
+    List<Order> findPlacedOn(LocalDate day);
 
     Optional<Order> findById(int id);
 

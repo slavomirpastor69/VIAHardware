@@ -1,4 +1,4 @@
-package viahardware.server.model.User;
+package viahardware.server.model;
 
 public class Address
 {
