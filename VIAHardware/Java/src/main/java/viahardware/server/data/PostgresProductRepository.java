@@ -18,7 +18,7 @@ import java.util.Optional;
 public class PostgresProductRepository implements ProductRepository {
 
     private static final String SELECT_PRODUCTS =
-            "SELECT product_id, category_id, name, brand, description, image_url, price, stock, reserved "
+            "SELECT product_id, category_id, name, brand, description, image_url, image_source, price, stock, reserved "
                     + "FROM product ";
 
     private static final String SELECT_SPECIFICATIONS =
@@ -82,6 +82,9 @@ public class PostgresProductRepository implements ProductRepository {
         }
         if (row.getString("image_url") != null) {
             product.setImageUrl(row.getString("image_url"));
+        }
+        if (row.getString("image_source") != null) {
+            product.setImageSource(row.getString("image_source"));
         }
         return product.build();
     }

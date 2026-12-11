@@ -17,6 +17,7 @@ CREATE TABLE product
     brand       VARCHAR(50)    NOT NULL,
     description VARCHAR(500),
     image_url   VARCHAR(300),
+    image_source VARCHAR(300),   -- web page the picture comes from, shown under it
     price       NUMERIC(10, 2) NOT NULL,
     stock       INT            NOT NULL DEFAULT 0,
     reserved    INT            NOT NULL DEFAULT 0,
