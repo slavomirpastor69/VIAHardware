@@ -7,6 +7,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VIAHardware.WebApi", "WebAp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VIAHardware.Blazor", "Blazor\VIAHardware.Blazor.csproj", "{6C494561-7353-4F4A-9EC6-2252B1E73481}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "VIAHardware.WebApi.Tests", "VIAHardware.WebApi.Tests\VIAHardware.WebApi.Tests.csproj", "{0C270D3F-CA0D-4CB6-A1DB-D0C4AB6F91CC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -24,5 +26,9 @@ Global
 		{6C494561-7353-4F4A-9EC6-2252B1E73481}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{6C494561-7353-4F4A-9EC6-2252B1E73481}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{6C494561-7353-4F4A-9EC6-2252B1E73481}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0C270D3F-CA0D-4CB6-A1DB-D0C4AB6F91CC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0C270D3F-CA0D-4CB6-A1DB-D0C4AB6F91CC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0C270D3F-CA0D-4CB6-A1DB-D0C4AB6F91CC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0C270D3F-CA0D-4CB6-A1DB-D0C4AB6F91CC}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
