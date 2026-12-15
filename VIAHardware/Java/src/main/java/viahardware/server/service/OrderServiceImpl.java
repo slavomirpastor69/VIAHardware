@@ -88,7 +88,9 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
     @Override
     public void getOrders(GetOrdersRequest request, StreamObserver<OrderList> responseObserver) {
         // Today is the date on the Java server, the same clock that fills order_date (NOW())
-        List<Order> found = request.getTodayOnly()
+        List<Order> found = request.getCustomerId() > 0
+            ? orders.findByCustomer(request.getCustomerId())   // customer: own order history
+            : request.getTodayOnly()
                 ? orders.findPlacedOn(LocalDate.now())
                 : orders.findAll();
 

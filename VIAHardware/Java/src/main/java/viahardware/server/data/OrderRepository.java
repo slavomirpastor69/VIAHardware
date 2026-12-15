@@ -22,6 +22,9 @@ public interface OrderRepository {
     // The orders placed on that day (order_date), newest first
     List<Order> findPlacedOn(LocalDate day);
 
+    // Every order of one customer (order history), newest first
+    List<Order> findByCustomer(int customerId);
+
     Optional<Order> findById(int id);
 
     // Changes the status and updates the product stock to match.
