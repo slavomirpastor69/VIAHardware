@@ -135,6 +135,13 @@ public class PostgresOrderRepository implements OrderRepository {
                 Timestamp.valueOf(day.plusDays(1).atStartOfDay()));
     }
 
+    // Order history of one customer. Uses the index idx_orders_customer.
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> findByCustomer(int customerId) {
+        return findWhere("WHERE o.customer_id = ? ", customerId);
+    }
+
     // Loads the orders that match the WHERE clause (newest first) and their items.
     // The items query reuses the same WHERE, so it only loads items of those orders.
     private List<Order> findWhere(String where, Object... args) {

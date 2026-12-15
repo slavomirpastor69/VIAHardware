@@ -56,6 +56,8 @@
             {
                 @* Click your name to see and change your account *@
                 <a class="shop-account" href="profile" title="My account">@Auth.User!.FirstName @Auth.User.LastName</a>
+                <a class="shop-account" href="my-orders">My orders</a>
+                
                 <button class="shop-logout" @onclick="LogOut">Log out</button>
             }
             else
