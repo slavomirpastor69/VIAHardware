@@ -615,6 +615,20 @@ main {
     border: 1px solid #000;
 }
 
+.orders-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 32px;
+}
+
+.orders-toolbar select {
+    margin-left: 6px;
+    padding: 4px 6px;
+    border: 1px solid #000;
+    font: inherit;
+}
+
 .orders-table {
     border-collapse: collapse;
     background: #fff;

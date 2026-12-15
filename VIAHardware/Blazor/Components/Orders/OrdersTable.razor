@@ -9,6 +9,19 @@
 
 <div class="orders-toolbar">
     <label>Decline reason <input @bind="declineReason" /></label>
+    
+    @* The Pickup dates tab is already grouped and sorted by pickup date *@
+    @if (Mode != OrdersMode.PickupDates)
+    {
+        <label>
+            Sort by
+            <select @bind="sortBy">
+                <option value="@SortOption.NewestPlaced">Newest Orders</option>
+                <option value="@SortOption.OldestPlaced">Oldest Orders</option>
+                <option value="@SortOption.PickupSoonest">Pickup time (soonest first)</option>
+            </select>
+        </label>
+    }
 </div>
 
 @if (message != null)
@@ -43,12 +56,40 @@ else if (orders.Count == 0)
 else
 {
     @* The Web API already sends them newest first *@
-    @Table(orders)
+    @Table(Sorted(orders))
 }
 
 @code {
     public enum OrdersMode { All, Today, PickupDates }
+    
+    // The choices in the "Sort by" dropdown
+    public enum SortOption { NewestPlaced, OldestPlaced, PickupSoonest }
 
+    // What the employee picked. Kept when the list reloads every 5 seconds.
+    private SortOption sortBy = SortOption.NewestPlaced;
+
+    // Orders the employee still has to do something with
+    private static bool IsOpen(OrderView o) => o.Status is "Pending" or "Accepted";
+
+    // Dates come as "yyyy-MM-dd HH:mm(:ss)", so sorting the text sorts them by date.
+    // ThenBy(Id) keeps orders with the same time in a fixed order.
+    private IEnumerable<OrderView> Sorted(IEnumerable<OrderView> rows) => sortBy switch
+    {
+        SortOption.OldestPlaced => rows
+            .OrderBy(o => o.OrderDate)
+            .ThenBy(o => o.Id),
+
+        // Priority: open orders first, the one picked up soonest at the top.
+        // Finished orders (Completed, Declined, Cancelled) go to the bottom.
+        SortOption.PickupSoonest => rows
+            .OrderBy(o => IsOpen(o) ? 0 : 1)
+            .ThenBy(o => o.PickupTime)
+            .ThenBy(o => o.Id),
+
+        _ => rows
+            .OrderByDescending(o => o.OrderDate)
+            .ThenByDescending(o => o.Id)
+    };
     // The logged-in employee, passed in by the page
     [Parameter, EditorRequired]
     public int EmployeeId { get; set; }
