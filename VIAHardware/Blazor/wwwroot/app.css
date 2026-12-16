@@ -1162,7 +1162,7 @@ main {
     .spec-table th { width: 45%; }
 }
 
-/* ---------- My orders page (customer): active orders and order history ---------- */
+/* ---------- My orders page  ---------- */
 .my-orders-page {
     max-width: 760px;
     margin: 32px auto;
@@ -1261,3 +1261,50 @@ main {
     font-weight: 600;
     border-bottom: none;
 }
+/* Cancel order (customer, Pending orders only) */
+.my-order-actions {
+    margin-top: 14px;
+    text-align: right;
+}
+
+.my-order-cancel,
+.my-order-keep {
+    padding: 8px 18px;
+    border-radius: 20px;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.my-order-cancel {
+    border: none;
+    background: #c62828;
+    color: #fff;
+}
+
+.my-order-cancel:hover { background: #a32020; }
+
+.my-order-keep {
+    margin-left: 8px;
+    border: 1px solid #26477e;
+    background: transparent;
+    color: #26477e;
+}
+
+.my-order-keep:hover { background: #dbe9f5; }
+
+.my-order-cancel:disabled,
+.my-order-keep:disabled { opacity: 0.7; cursor: default; }
+
+.my-order-confirm {
+    margin-top: 14px;
+    padding: 14px 18px;
+    border: 1px solid #c62828;
+    border-radius: 6px;
+    background: #fdecea;
+    color: #5f1414;
+}
+
+.my-order-confirm p { margin: 0 0 10px; }
+
+.my-orders-success { color: #1e8e3e; }
