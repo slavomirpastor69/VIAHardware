@@ -615,6 +615,20 @@ main {
     border: 1px solid #000;
 }
 
+.orders-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 32px;
+}
+
+.orders-toolbar select {
+    margin-left: 6px;
+    padding: 4px 6px;
+    border: 1px solid #000;
+    font: inherit;
+}
+
 .orders-table {
     border-collapse: collapse;
     background: #fff;
@@ -632,10 +646,6 @@ main {
 
 .orders-table th {
     background: linear-gradient(#ffffff, #e4e4e4);
-}
-
-.pickup-date {
-    margin: 20px 0 8px;
 }
 
 .menu-error {
@@ -963,6 +973,24 @@ main {
     object-fit: contain;
 }
 
+/* "Source: site.com" under a product picture */
+.image-source {
+    display: block;
+    padding: 4px 14px 0;
+    font-size: 11px;
+    color: #8a93a6;
+}
+
+.product-details-media .image-source {
+    margin: 6px 0 0;
+    padding: 0;
+    font-size: 12px;
+}
+
+.image-source a {
+    color: inherit;
+}
+
 .product-info {
     display: flex;
     flex-direction: column;
@@ -1129,3 +1157,150 @@ main {
     .detail-tab-content { padding: 16px; }
     .spec-table th { width: 45%; }
 }
+
+/* ---------- My orders page  ---------- */
+.my-orders-page {
+    max-width: 760px;
+    margin: 32px auto;
+    padding: 0 16px;
+    font-family: "Quicksand", "Lato", sans-serif;
+    color: #26477e;
+}
+
+.my-orders-page h1 {
+    font-size: 34px;
+    font-weight: 500;
+    margin: 0 0 24px;
+}
+
+.my-orders-heading {
+    font-size: 22px;
+    font-weight: 600;
+    margin: 32px 0 14px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #b9b9b9;
+}
+
+.my-orders-group:first-of-type .my-orders-heading { margin-top: 0; }
+
+.my-orders-empty {
+    color: #5a6f93;
+    font-style: italic;
+}
+
+.my-orders-error { color: #e50000; }
+
+/* One order as a card */
+.my-order-card {
+    background: #eaf4fb;
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 20px;
+}
+
+.my-order-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.my-order-head h3 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 600;
+}
+
+.my-order-meta {
+    margin: 2px 0 0;
+    font-size: 14px;
+    color: #5a6f93;
+}
+
+.my-order-explain { margin: 12px 0 8px; }
+.my-order-reason { color: #a32020; }
+
+/* Status badge, one colour per status */
+.my-order-status {
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.my-order-status.status-pending   { background: #fff4d6; color: #7a5300; }
+.my-order-status.status-accepted  { background: #dbe9ff; color: #1d4fa3; }
+.my-order-status.status-completed { background: #dcf3e3; color: #1d6b38; }
+.my-order-status.status-declined  { background: #fde2e2; color: #a32020; }
+.my-order-status.status-cancelled { background: #e8e8e8; color: #555555; }
+
+/* Products in the order */
+.my-order-items {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 12px;
+    font-size: 15px;
+}
+
+.my-order-items th,
+.my-order-items td {
+    text-align: left;
+    padding: 6px 8px;
+    border-bottom: 1px solid #c9d9ea;
+}
+
+.my-order-items th:nth-child(n+2),
+.my-order-items td:nth-child(n+2) { text-align: right; }
+
+.my-order-items tfoot td {
+    font-weight: 600;
+    border-bottom: none;
+}
+/* Cancel order (customer, Pending orders only) */
+.my-order-actions {
+    margin-top: 14px;
+    text-align: right;
+}
+
+.my-order-cancel,
+.my-order-keep {
+    padding: 8px 18px;
+    border-radius: 20px;
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.my-order-cancel {
+    border: none;
+    background: #c62828;
+    color: #fff;
+}
+
+.my-order-cancel:hover { background: #a32020; }
+
+.my-order-keep {
+    margin-left: 8px;
+    border: 1px solid #26477e;
+    background: transparent;
+    color: #26477e;
+}
+
+.my-order-keep:hover { background: #dbe9f5; }
+
+.my-order-cancel:disabled,
+.my-order-keep:disabled { opacity: 0.7; cursor: default; }
+
+.my-order-confirm {
+    margin-top: 14px;
+    padding: 14px 18px;
+    border: 1px solid #c62828;
+    border-radius: 6px;
+    background: #fdecea;
+    color: #5f1414;
+}
+
+.my-order-confirm p { margin: 0 0 10px; }
+
+.my-orders-success { color: #1e8e3e; }

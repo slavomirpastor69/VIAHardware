@@ -4,11 +4,19 @@
 @* Employee: orders with Accept / Decline / Completed.
    Mode picks what is shown:
      All           every order, newest first
-     Today         orders placed today (filtered by the Java server)
-     PickupDates   every order, grouped under its pickup date (earliest first) *@
+     Today         orders to be picked up today (filtered by the Java server) *@
 
 <div class="orders-toolbar">
     <label>Decline reason <input @bind="declineReason" /></label>
+
+    <label>
+        Sort by
+        <select @bind="sortBy">
+            <option value="@SortOption.NewestPlaced">Newest Orders</option>
+            <option value="@SortOption.OldestPlaced">Oldest Orders</option>
+            <option value="@SortOption.PickupSoonest">Pickup time (soonest first)</option>
+        </select>
+    </label>
 </div>
 
 @if (message != null)
@@ -20,35 +28,47 @@
 {
     <p>Loading...</p>
 }
-else if (Mode == OrdersMode.PickupDates)
-{
-    var groups = orders
-        .GroupBy(o => DatePart(o.PickupTime) ?? "No pickup date")
-        .OrderBy(g => g.Key);
-
-    @if (!groups.Any())
-    {
-        <p>No orders.</p>
-    }
-    @foreach (var group in groups)
-    {
-        <h3 class="pickup-date">@group.Key</h3>
-        @Table(group.OrderBy(o => o.PickupTime))
-    }
-}
 else if (orders.Count == 0)
 {
-    <p>@(Mode == OrdersMode.Today ? "No orders placed today yet." : "No orders.")</p>
+    <p>@(Mode == OrdersMode.Today ? "No orders to pick up today." : "No orders.")</p>
 }
 else
 {
     @* The Web API already sends them newest first *@
-    @Table(orders)
+    @Table(Sorted(orders))
 }
 
 @code {
-    public enum OrdersMode { All, Today, PickupDates }
+    public enum OrdersMode { All, Today }
+    
+    // The choices in the "Sort by" dropdown
+    public enum SortOption { NewestPlaced, OldestPlaced, PickupSoonest }
 
+    // What the employee picked. Kept when the list reloads every 5 seconds.
+    private SortOption sortBy = SortOption.NewestPlaced;
+
+    // Orders the employee still has to do something with
+    private static bool IsOpen(OrderView o) => o.Status is "Pending" or "Accepted";
+
+    // Dates come as "yyyy-MM-dd HH:mm(:ss)", so sorting the text sorts them by date.
+    // ThenBy(Id) keeps orders with the same time in a fixed order.
+    private IEnumerable<OrderView> Sorted(IEnumerable<OrderView> rows) => sortBy switch
+    {
+        SortOption.OldestPlaced => rows
+            .OrderBy(o => o.OrderDate)
+            .ThenBy(o => o.Id),
+
+        // Priority: open orders first, the one picked up soonest at the top.
+        // Finished orders (Completed, Declined, Cancelled) go to the bottom.
+        SortOption.PickupSoonest => rows
+            .OrderBy(o => IsOpen(o) ? 0 : 1)
+            .ThenBy(o => o.PickupTime)
+            .ThenBy(o => o.Id),
+
+        _ => rows
+            .OrderByDescending(o => o.OrderDate)
+            .ThenByDescending(o => o.Id)
+    };
     // The logged-in employee, passed in by the page
     [Parameter, EditorRequired]
     public int EmployeeId { get; set; }
@@ -61,10 +81,6 @@ else
     private string? message;
     private bool success;
     private readonly CancellationTokenSource cts = new();
-
-    // "2026-12-01 14:30" -> "2026-12-01"
-    private static string? DatePart(string? dateTime) =>
-        string.IsNullOrEmpty(dateTime) || dateTime.Length < 10 ? null : dateTime[..10];
 
     private RenderFragment Table(IEnumerable<OrderView> rows) => @<table class="orders-table">
         <thead>
@@ -114,6 +130,12 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // Today's tab is a to-do list for the day, so show the next pickup first
+        if (Mode == OrdersMode.Today)
+        {
+            sortBy = SortOption.PickupSoonest;
+        }
+
         await LoadOrders();
         _ = AutoRefresh();
     }

@@ -17,13 +17,18 @@ public class OrdersController : ControllerBase
     }
 
     // GET api/orders             every order, newest first
-    // GET api/orders?today=true  only the orders placed today
+    // GET api/orders?today=true  only the orders to be picked up today
+    // GET api/orders?customerId=3    order history of one customer, newest first
     [HttpGet]
-    public async Task<IActionResult> GetAll([FromQuery] bool today = false)
+    public async Task<IActionResult> GetAll([FromQuery] bool today = false, [FromQuery] int customerId = 0)
     {
         try
         {
-            OrderList reply = await javaServer.GetOrdersAsync(new GetOrdersRequest { TodayOnly = today });
+            OrderList reply = await javaServer.GetOrdersAsync(new GetOrdersRequest
+            {
+                TodayOnly = today, 
+                CustomerId = customerId
+            });
             return Ok(reply.Orders.Select(ToJson));
         }
         catch (RpcException e)
@@ -77,7 +82,8 @@ public class OrdersController : ControllerBase
                 Id = id,
                 Status = status,
                 EmployeeId = body.EmployeeId ?? 0,
-                DeclineReason = body.DeclineReason ?? ""
+                DeclineReason = body.DeclineReason ?? "",
+                CustomerId = body.CustomerId ?? 0
             });
             return Ok(ToJson(updated));
         }
@@ -119,4 +125,4 @@ public record CreateOrderItemBody(int ProductId, int Quantity);
 
 public record CreateOrderBody(int CustomerId, string? PickupTime, List<CreateOrderItemBody>? Items);
 
-public record UpdateStatusBody(string Status, int? EmployeeId, string? DeclineReason);
+public record UpdateStatusBody(string Status, int? EmployeeId, string? DeclineReason, int? CustomerId);
