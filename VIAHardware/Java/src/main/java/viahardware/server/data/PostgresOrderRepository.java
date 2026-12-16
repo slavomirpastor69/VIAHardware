@@ -125,12 +125,13 @@ public class PostgresOrderRepository implements OrderRepository {
         return findWhere("");
     }
 
-    // "From midnight to the next midnight" instead of DATE(order_date) = ?, so PostgreSQL
-    // can use the index idx_orders_date
+    // Orders whose pickup_time is on that day.
+    // "From midnight to the next midnight" instead of DATE(pickup_time) = ?, so PostgreSQL
+    // could use an index on pickup_time
     @Override
     @Transactional(readOnly = true)
-    public List<Order> findPlacedOn(LocalDate day) {
-        return findWhere("WHERE o.order_date >= ? AND o.order_date < ? ",
+    public List<Order> findPickupOn(LocalDate day) {
+        return findWhere("WHERE o.pickup_time >= ? AND o.pickup_time < ? ",
                 Timestamp.valueOf(day.atStartOfDay()),
                 Timestamp.valueOf(day.plusDays(1).atStartOfDay()));
     }

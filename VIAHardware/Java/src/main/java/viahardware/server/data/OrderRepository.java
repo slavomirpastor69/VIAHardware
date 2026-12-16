@@ -19,8 +19,8 @@ public interface OrderRepository {
     // Every order, newest first
     List<Order> findAll();
 
-    // The orders placed on that day (order_date), newest first
-    List<Order> findPlacedOn(LocalDate day);
+    // The orders to be picked up on that day (pickup_time), newest first
+    List<Order> findPickupOn(LocalDate day);
 
     // Every order of one customer (order history), newest first
     List<Order> findByCustomer(int customerId);

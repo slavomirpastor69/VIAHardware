@@ -64,7 +64,7 @@ message CreateOrderRequest {
 }
 
 // Employees see every order, newest first.
-// today_only = true: only the orders placed today (the Java server decides what "today" is).
+// today_only = true: only the orders to be picked up today (the Java server decides what "today" is, Europe/Warsaw).
 // customer_id > 0: only that customer's orders (order history), 0 = every customer.
 message GetOrdersRequest {
   bool today_only = 1;

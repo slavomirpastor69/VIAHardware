@@ -28,6 +28,7 @@ import viahardware.server.model.Customer;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.List;
@@ -41,6 +42,9 @@ import java.util.Optional;
 public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
 
     private static final Logger log = LoggerFactory.getLogger(OrderServiceImpl.class);
+    // The shop's time zone; pickup times are stored as local shop time
+    private static final ZoneId SHOP_ZONE = ZoneId.of("Europe/Warsaw");
+
     private static final DateTimeFormatter PICKUP_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final OrderRepository orders;
@@ -87,11 +91,11 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
 
     @Override
     public void getOrders(GetOrdersRequest request, StreamObserver<OrderList> responseObserver) {
-        // Today is the date on the Java server, the same clock that fills order_date (NOW())
+        // "Today" = orders to be picked up today, in the shop's time zone (Europe/Warsaw)
         List<Order> found = request.getCustomerId() > 0
             ? orders.findByCustomer(request.getCustomerId())   // customer: own order history
             : request.getTodayOnly()
-                ? orders.findPlacedOn(LocalDate.now())
+                ? orders.findPickupOn(LocalDate.now(SHOP_ZONE))
                 : orders.findAll();
 
         responseObserver.onNext(OrderList.newBuilder()

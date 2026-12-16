@@ -648,10 +648,6 @@ main {
     background: linear-gradient(#ffffff, #e4e4e4);
 }
 
-.pickup-date {
-    margin: 20px 0 8px;
-}
-
 .menu-error {
     text-align: center;
     color: #e50000;
