@@ -17,7 +17,7 @@ public class OrdersController : ControllerBase
     }
 
     // GET api/orders             every order, newest first
-    // GET api/orders?today=true  only the orders placed today
+    // GET api/orders?today=true  only the orders to be picked up today
     // GET api/orders?customerId=3    order history of one customer, newest first
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] bool today = false, [FromQuery] int customerId = 0)
