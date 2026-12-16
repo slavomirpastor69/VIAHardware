@@ -80,6 +80,7 @@ message UpdateOrderStatusRequest {
   OrderStatus status = 2;
   int32 employee_id = 3;        // who accepts/declines, 0 = not given
   string decline_reason = 4;    // required when status is DECLINED
+  int32 customer_id = 5;
 }
 
 message CreateCustomerRequest {

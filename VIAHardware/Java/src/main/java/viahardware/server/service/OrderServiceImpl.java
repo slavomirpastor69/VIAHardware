@@ -112,6 +112,11 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
         if (!OrderStatusRules.canChange(from, to)) {
             throw new BusinessRuleException("Order " + request.getId() + " cannot go from " + from + " to " + to);
         }
+
+        if (to == OrderStatus.CANCELLED && request.getCustomerId() != existing.get().getCustomerId()) {
+            throw new BusinessRuleException("You can only cancel your own orders");
+        }
+
         if (to == OrderStatus.DECLINED && request.getDeclineReason().isBlank()) {
             throw invalid("A reason is required to decline an order");
         }

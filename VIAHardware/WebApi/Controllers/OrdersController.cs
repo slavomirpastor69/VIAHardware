@@ -82,7 +82,8 @@ public class OrdersController : ControllerBase
                 Id = id,
                 Status = status,
                 EmployeeId = body.EmployeeId ?? 0,
-                DeclineReason = body.DeclineReason ?? ""
+                DeclineReason = body.DeclineReason ?? "",
+                CustomerId = body.CustomerId ?? 0
             });
             return Ok(ToJson(updated));
         }
@@ -124,4 +125,4 @@ public record CreateOrderItemBody(int ProductId, int Quantity);
 
 public record CreateOrderBody(int CustomerId, string? PickupTime, List<CreateOrderItemBody>? Items);
 
-public record UpdateStatusBody(string Status, int? EmployeeId, string? DeclineReason);
+public record UpdateStatusBody(string Status, int? EmployeeId, string? DeclineReason, int? CustomerId);

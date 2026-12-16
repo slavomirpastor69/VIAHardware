@@ -7,6 +7,11 @@
 <div class="my-orders-page">
     <h1>My orders</h1>
 
+    @if (message != null)
+    {
+        <p class="@(success ? "my-orders-success" : "my-orders-error")">@message</p>
+    }
+
     @if (!Auth.IsCustomer)
     {
         <p>Please <a href="login">log in</a> as a customer to see your orders.</p>
@@ -55,13 +60,18 @@
     private List<OrderView>? orders;
     private string? error;
     
+    private int? confirmingCancelId;
+    private bool busy;
+    private string? message;
+    private bool success;
+
     private static bool IsActive(OrderView o) => o.Status is "Pending" or "Accepted";
-    
+
     private List<OrderView> Active => orders!
         .Where(IsActive)
         .OrderBy(o => o.PickupTime)
         .ToList();
-    
+
     private List<OrderView> History => orders!
         .Where(o => !IsActive(o))
         .ToList();
@@ -74,18 +84,58 @@
             return;
         }
 
+        await LoadOrders();
+    }
+
+    private async Task LoadOrders()
+    {
         try
         {
             orders = await Http.GetFromJsonAsync<List<OrderView>>(
                 $"api/orders?customerId={Auth.User!.UserId}");
+            error = null;
         }
         catch (HttpRequestException e)
         {
             error = "Could not load your orders: " + e.Message;
         }
     }
+    
+    private void AskToCancel(int orderId)
+    {
+        confirmingCancelId = orderId;
+        message = null;
+    }
 
-    // One order as a card. Used by both sections, so the card is only written once.
+    private void KeepOrder() => confirmingCancelId = null;
+    
+    private async Task CancelOrder(int orderId)
+    {
+        busy = true;
+        try
+        {
+            var body = new { status = "Cancelled", customerId = Auth.User!.UserId };
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"api/orders/{orderId}/status", body);
+
+            success = response.IsSuccessStatusCode;
+            message = success
+                ? $"Order #{orderId} was cancelled."
+                : await response.Content.ReadAsStringAsync();
+
+            await LoadOrders();
+        }
+        catch (HttpRequestException e)
+        {
+            success = false;
+            message = "Web API is not reachable: " + e.Message;
+        }
+        finally
+        {
+            busy = false;
+            confirmingCancelId = null;
+        }
+    }
+    
     private RenderFragment Card(OrderView order) => @<article class="my-order-card">
         <header class="my-order-head">
             <div>
@@ -125,18 +175,35 @@
                 <tr><td colspan="3">Total</td><td>@Money(order.Total)</td></tr>
             </tfoot>
         </table>
-    </article>;
     
+        @if (order.Status == "Pending")
+        {
+            @if (confirmingCancelId == order.Id)
+            {
+                <div class="my-order-confirm" role="alertdialog">
+                    <p><strong>Cancel order #@order.Id?</strong> This cannot be undone.</p>
+                    <button class="my-order-cancel" @onclick="() => CancelOrder(order.Id)" disabled="@busy">Yes, cancel order</button>
+                    <button class="my-order-keep" @onclick="KeepOrder" disabled="@busy">Keep order</button>
+                </div>
+            }
+            else
+            {
+                <div class="my-order-actions">
+                    <button class="my-order-cancel" @onclick="() => AskToCancel(order.Id)">Cancel order</button>
+                </div>
+            }
+        }
+    </article>;
+
     private static string Explain(string status) => status switch
     {
-        "Pending" => "Waiting for the shop to confirm your order.",
+        "Pending" => "Waiting for the shop to confirm your order. You can still cancel it.",
         "Accepted" => "Your order is confirmed. Pick it up in the shop at the pickup time.",
         "Declined" => "The shop could not accept this order.",
         "Completed" => "You picked up this order.",
         "Cancelled" => "You cancelled this order.",
         _ => ""
     };
-
-    // Same format as the cart page
+    
     private static string Money(double amount) => amount.ToString("0.00") + " DKK";
 }
