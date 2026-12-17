@@ -1264,6 +1264,7 @@ main {
 }
 
 .my-order-cancel,
+.my-order-save,
 .my-order-keep {
     padding: 8px 18px;
     border-radius: 20px;
@@ -1289,7 +1290,50 @@ main {
 
 .my-order-keep:hover { background: #dbe9f5; }
 
+/* Edit order (customer, Pending orders only) */
+.my-order-save {
+    border: none;
+    background: #26477e;
+    color: #fff;
+}
+
+.my-order-save:hover { background: #1b3560; }
+
+.my-order-edit-pickup,
+.my-order-edit-add {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 14px;
+    font-weight: 600;
+}
+
+.my-order-edit input,
+.my-order-edit select {
+    max-width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #b9c9dc;
+    border-radius: 6px;
+    font: inherit;
+    background: #fff;
+    color: inherit;
+}
+
+.my-order-remove {
+    border: none;
+    background: none;
+    font: inherit;
+    font-size: 14px;
+    color: #a32020;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.my-order-remove:disabled { opacity: 0.4; cursor: default; }
+
 .my-order-cancel:disabled,
+.my-order-save:disabled,
 .my-order-keep:disabled { opacity: 0.7; cursor: default; }
 
 .my-order-confirm {

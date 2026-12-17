@@ -1,4 +1,5 @@
 @page "/cart"
+@using System.Globalization
 @using System.Text.Json
 @inject AuthState Auth
 @inject CartState ShoppingCart
@@ -75,7 +76,7 @@
             <div class="cart-checkout">
                 <label class="cart-pickup">
                     Pickup time
-                    <input type="datetime-local" @bind="pickupTime" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm")" />
+                    <input type="datetime-local" @bind="pickupTime" min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
                 </label>
                 <button class="cart-checkout-button" disabled="@busy" @onclick="CheckOut">
                     @(busy ? "Placing order..." : "Check out")
@@ -130,7 +131,7 @@
         var body = new
         {
             customerId = Auth.User!.UserId,
-            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm"),
+            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             items = ShoppingCart.Items.Select(i => new { productId = i.Product.Id, quantity = i.Quantity })
         };
 

@@ -1,3 +1,4 @@
+@using System.Globalization
 @inject HttpClient Http
 
 @* Customer: place a click & collect order. Shown on the Shop tab when Features:Ordering is true. *@
@@ -51,7 +52,7 @@
         var body = new
         {
             customerId = CustomerId,
-            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm"),
+            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
             items = items.Select(i => new { productId = i.ProductId, quantity = i.Quantity })
         };
 

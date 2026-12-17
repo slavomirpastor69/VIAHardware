@@ -61,6 +61,7 @@
     private string? error;
     
     private int? confirmingCancelId;
+    private int? editingId;
     private bool busy;
     private string? message;
     private bool success;
@@ -101,8 +102,41 @@
         }
     }
     
+    // Reload first: the shop may have accepted or declined the order since the page was opened
+    private async Task StartEditing(int orderId)
+    {
+        message = null;
+        confirmingCancelId = null;
+        await LoadOrders();
+
+        if (orders?.FirstOrDefault(o => o.Id == orderId)?.Status == "Pending")
+        {
+            editingId = orderId;
+        }
+        else if (error == null)
+        {
+            success = false;
+            message = $"Order #{orderId} can no longer be edited.";
+        }
+    }
+
+    // Reload here too, so the card shows the real status if saving failed because it changed
+    private async Task StopEditing()
+    {
+        editingId = null;
+        await LoadOrders();
+    }
+
+    private async Task OrderSaved(int orderId)
+    {
+        await StopEditing();
+        success = true;
+        message = $"Order #{orderId} was updated.";
+    }
+
     private void AskToCancel(int orderId)
     {
+        editingId = null;
         confirmingCancelId = orderId;
         message = null;
     }
@@ -147,7 +181,7 @@
 
         <p class="my-order-explain">@Explain(order.Status)</p>
 
-        @if (order.PickupTime != null)
+        @if (order.PickupTime != null && editingId != order.Id)
         {
             <p><strong>Pickup:</strong> @order.PickupTime</p>
         }
@@ -156,27 +190,34 @@
             <p class="my-order-reason"><strong>Reason:</strong> @order.DeclineReason</p>
         }
 
-        <table class="my-order-items">
-            <thead>
-                <tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr>
-            </thead>
-            <tbody>
-                @foreach (OrderItemView item in order.Items)
-                {
-                    <tr>
-                        <td>@item.ProductName</td>
-                        <td>@item.Quantity</td>
-                        <td>@Money(item.UnitPrice)</td>
-                        <td>@Money(item.UnitPrice * item.Quantity)</td>
-                    </tr>
-                }
-            </tbody>
-            <tfoot>
-                <tr><td colspan="3">Total</td><td>@Money(order.Total)</td></tr>
-            </tfoot>
-        </table>
-    
-        @if (order.Status == "Pending")
+        @if (editingId == order.Id)
+        {
+            <EditOrderForm Order="order" OnSaved="() => OrderSaved(order.Id)" OnClose="StopEditing" />
+        }
+        else
+        {
+            <table class="my-order-items">
+                <thead>
+                    <tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th></tr>
+                </thead>
+                <tbody>
+                    @foreach (OrderItemView item in order.Items)
+                    {
+                        <tr>
+                            <td>@item.ProductName</td>
+                            <td>@item.Quantity</td>
+                            <td>@Money(item.UnitPrice)</td>
+                            <td>@Money(item.UnitPrice * item.Quantity)</td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot>
+                    <tr><td colspan="3">Total</td><td>@Money(order.Total)</td></tr>
+                </tfoot>
+            </table>
+        }
+
+        @if (order.Status == "Pending" && editingId != order.Id)
         {
             @if (confirmingCancelId == order.Id)
             {
@@ -189,6 +230,7 @@
             else
             {
                 <div class="my-order-actions">
+                    <button class="my-order-keep" @onclick="() => StartEditing(order.Id)" disabled="@busy">Edit order</button>
                     <button class="my-order-cancel" @onclick="() => AskToCancel(order.Id)">Cancel order</button>
                 </div>
             }
@@ -197,7 +239,7 @@
 
     private static string Explain(string status) => status switch
     {
-        "Pending" => "Waiting for the shop to confirm your order. You can still cancel it.",
+        "Pending" => "Waiting for the shop to confirm your order. You can still edit or cancel it.",
         "Accepted" => "Your order is confirmed. Pick it up in the shop at the pickup time.",
         "Declined" => "The shop could not accept this order.",
         "Completed" => "You picked up this order.",

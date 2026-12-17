@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 
 // Stores orders in the PostgreSQL tables from schema.sql:
 //   orders      one row per order (always click and collect)
@@ -33,6 +34,7 @@ import java.util.Optional;
 //
 // Stock rules:
 //   new order              -> reserved += quantity  (fails if stock - reserved is too low)
+//   edited while pending   -> reserved += new quantity - old quantity
 //   declined or cancelled  -> reserved -= quantity  (items go back on the shelf)
 //   completed              -> stock -= quantity, reserved -= quantity (items left the shop)
 //
@@ -66,11 +68,7 @@ public class PostgresOrderRepository implements OrderRepository {
     @Override
     @Transactional
     public Order create(int customerId, LocalDateTime pickupTime, List<CreateOrderItem> items) {
-        // The same product twice in one request becomes one row (order_item has PRIMARY KEY order_id+product_id)
-        Map<Integer, Integer> quantities = new LinkedHashMap<>();
-        for (CreateOrderItem item : items) {
-            quantities.merge(item.getProductId(), item.getQuantity(), Integer::sum);
-        }
+        Map<Integer, Integer> quantities = quantityPerProduct(items);
 
         if (!exists("SELECT 1 FROM customer WHERE customer_id = ?", customerId)) {
             throw new NotFoundException("Customer " + customerId + " does not exist");
@@ -83,7 +81,7 @@ public class PostgresOrderRepository implements OrderRepository {
                 customerId, toDb(OrderStatus.PENDING), Timestamp.valueOf(pickupTime));
 
         for (Map.Entry<Integer, Integer> item : quantities.entrySet()) {
-            BigDecimal price = reserveStock(item.getKey(), item.getValue());
+            BigDecimal price = reserveStock(item.getKey(), item.getValue(), 0);
             jdbc.update("INSERT INTO order_item (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)",
                     orderId, item.getKey(), item.getValue(), price);
         }
@@ -92,10 +90,21 @@ public class PostgresOrderRepository implements OrderRepository {
         return findById(orderId).orElseThrow();
     }
 
+    // The same product twice in one request becomes one row (order_item has PRIMARY KEY order_id+product_id).
+    // Sorted by product id, so two orders at the same moment lock the products in the same order (no deadlock).
+    private static Map<Integer, Integer> quantityPerProduct(List<CreateOrderItem> items) {
+        Map<Integer, Integer> quantities = new TreeMap<>();
+        for (CreateOrderItem item : items) {
+            quantities.merge(item.getProductId(), item.getQuantity(), Integer::sum);
+        }
+        return quantities;
+    }
+
     // Reserves the quantity and returns the current price of the product.
+    // alreadyInOrder is what this order has reserved before (0 for a new order), only used in the message.
     // The WHERE makes the database itself refuse when there is not enough free stock.
     // Throwing here rolls back the whole order, including the rows inserted before.
-    private BigDecimal reserveStock(int productId, int quantity) {
+    private BigDecimal reserveStock(int productId, int quantity, int alreadyInOrder) {
         List<BigDecimal> price = jdbc.query(
                 "UPDATE product SET reserved = reserved + ? "
                         + "WHERE product_id = ? AND stock - reserved >= ? RETURNING price",
@@ -109,7 +118,8 @@ public class PostgresOrderRepository implements OrderRepository {
         List<String> notEnough = jdbc.query(
                 "SELECT name, stock - reserved AS available FROM product WHERE product_id = ?",
                 (row, rowNum) -> "Not enough stock for " + row.getString("name")
-                        + ": " + row.getInt("available") + " available, " + quantity + " ordered",
+                        + ": " + (row.getInt("available") + alreadyInOrder) + " available, "
+                        + (quantity + alreadyInOrder) + " ordered",
                 productId);
         if (notEnough.isEmpty()) {
             throw new NotFoundException("Product " + productId + " does not exist");
@@ -185,6 +195,58 @@ public class PostgresOrderRepository implements OrderRepository {
     }
 
     // ---------------------------------------------------------------- update
+
+    @Override
+    @Transactional
+    public Order update(int id, LocalDateTime pickupTime, List<CreateOrderItem> items) {
+        // This also locks the order row, so an employee cannot accept it while we change the items
+        int changed = jdbc.update("UPDATE orders SET pickup_time = ? WHERE order_id = ? AND status = ?",
+                Timestamp.valueOf(pickupTime), id, toDb(OrderStatus.PENDING));
+        if (changed == 0) {
+            throw new BusinessRuleException("Order " + id + " was changed by someone else, reload and try again");
+        }
+
+        Map<Integer, Integer> before = new TreeMap<>();
+        jdbc.query("SELECT product_id, quantity FROM order_item WHERE order_id = ?", row -> {
+            before.put(row.getInt("product_id"), row.getInt("quantity"));
+        }, id);
+        Map<Integer, Integer> after = quantityPerProduct(items);
+
+        // Every product that is in the old or the new version of the order
+        Map<Integer, Integer> all = new TreeMap<>(before);
+        all.putAll(after);
+        for (int productId : all.keySet()) {
+            changeItem(id, productId, before.getOrDefault(productId, 0), after.getOrDefault(productId, 0));
+        }
+
+        return findById(id).orElseThrow();
+    }
+
+    // Moves one product of an order from the old to the new quantity (0 = not in the order).
+    // A product that was already in the order keeps the price from when it was ordered.
+    private void changeItem(int orderId, int productId, int before, int after) {
+        if (after == before) {
+            return;
+        }
+
+        BigDecimal price = null;
+        if (after > before) {
+            price = reserveStock(productId, after - before, before);
+        } else {
+            jdbc.update("UPDATE product SET reserved = reserved - ? WHERE product_id = ?",
+                    before - after, productId);
+        }
+
+        if (before == 0) {
+            jdbc.update("INSERT INTO order_item (order_id, product_id, quantity, unit_price) VALUES (?, ?, ?, ?)",
+                    orderId, productId, after, price);
+        } else if (after == 0) {
+            jdbc.update("DELETE FROM order_item WHERE order_id = ? AND product_id = ?", orderId, productId);
+        } else {
+            jdbc.update("UPDATE order_item SET quantity = ? WHERE order_id = ? AND product_id = ?",
+                    after, orderId, productId);
+        }
+    }
 
     @Override
     @Transactional

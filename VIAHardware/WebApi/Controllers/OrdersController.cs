@@ -48,16 +48,38 @@ public class OrdersController : ControllerBase
             CustomerId = body.CustomerId,
             PickupTime = body.PickupTime ?? ""
         };
-        request.Items.AddRange((body.Items ?? []).Select(i => new CreateOrderItem
-        {
-            ProductId = i.ProductId,
-            Quantity = i.Quantity
-        }));
+        request.Items.AddRange(ToGrpc(body.Items));
 
         try
         {
             Order created = await javaServer.CreateOrderAsync(request);
             return Created($"api/orders/{created.Id}", ToJson(created));
+        }
+        catch (RpcException e)
+        {
+            return FromGrpcError(e);
+        }
+    }
+
+    // PUT api/orders/3       the customer edits their own order, only while it is Pending
+    // body: { "customerId": 1, "pickupTime": "2026-12-01T16:00",
+    //         "items": [ { "productId": 1, "quantity": 3 } ] }
+    // The items replace the old ones, so a product that is left out is removed from the order.
+    [HttpPut("{id:int}")]
+    public async Task<IActionResult> Update(int id, [FromBody] UpdateOrderBody body)
+    {
+        var request = new UpdateOrderRequest
+        {
+            Id = id,
+            CustomerId = body.CustomerId,
+            PickupTime = body.PickupTime ?? ""
+        };
+        request.Items.AddRange(ToGrpc(body.Items));
+
+        try
+        {
+            Order updated = await javaServer.UpdateOrderAsync(request);
+            return Ok(ToJson(updated));
         }
         catch (RpcException e)
         {
@@ -93,6 +115,9 @@ public class OrdersController : ControllerBase
         }
     }
 
+    private static IEnumerable<CreateOrderItem> ToGrpc(List<CreateOrderItemBody>? items) =>
+        (items ?? []).Select(i => new CreateOrderItem { ProductId = i.ProductId, Quantity = i.Quantity });
+
     // What the Blazor app receives as JSON. Empty strings / 0 from protobuf become null.
     private static object ToJson(Order o) => new
     {
@@ -124,5 +149,7 @@ public class OrdersController : ControllerBase
 public record CreateOrderItemBody(int ProductId, int Quantity);
 
 public record CreateOrderBody(int CustomerId, string? PickupTime, List<CreateOrderItemBody>? Items);
+
+public record UpdateOrderBody(int CustomerId, string? PickupTime, List<CreateOrderItemBody>? Items);
 
 public record UpdateStatusBody(string Status, int? EmployeeId, string? DeclineReason, int? CustomerId);

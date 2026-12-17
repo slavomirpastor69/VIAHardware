@@ -1,5 +1,4 @@
-@page "/employee"
-@page "/employee/today"
+@page "/employee/{Tab?}"
 @inject AuthState Auth
 @inject NavigationManager Nav
 
@@ -14,10 +13,13 @@
 }
 
 @code {
-    // Which tab is open, from the address: /employee or /employee/today
-    private OrdersTable.OrdersMode Mode => Nav.ToBaseRelativePath(Nav.Uri).Split('?')[0] switch
+    // Which tab is open, from the address: /employee or /employee/today.
+    // It must be a parameter: without one, Blazor does not draw the page again when you switch tab.
+    [Parameter] public string? Tab { get; set; }
+
+    private OrdersTable.OrdersMode Mode => Tab?.ToLowerInvariant() switch
     {
-        "employee/today" => OrdersTable.OrdersMode.Today,
+        "today" => OrdersTable.OrdersMode.Today,
         _ => OrdersTable.OrdersMode.All
     };
 

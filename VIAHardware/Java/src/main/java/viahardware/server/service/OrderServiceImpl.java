@@ -17,6 +17,7 @@ import viahardware.grpc.OrderList;
 import viahardware.grpc.OrderServiceGrpc;
 import viahardware.grpc.OrderStatus;
 import viahardware.grpc.UpdateCustomerRequest;
+import viahardware.grpc.UpdateOrderRequest;
 import viahardware.grpc.UpdateOrderStatusRequest;
 import viahardware.server.exception.BusinessRuleException;
 import viahardware.server.exception.NotFoundException;
@@ -63,23 +64,8 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
         if (request.getCustomerId() <= 0) {
             throw invalid("Customer id is required");
         }
-        if (request.getItemsCount() == 0) {
-            throw invalid("An order needs at least one product");
-        }
-        for (CreateOrderItem item : request.getItemsList()) {
-            if (item.getProductId() <= 0) {
-                throw invalid("Product id is required for every item");
-            }
-            if (item.getQuantity() <= 0) {
-                throw invalid("Quantity must be at least 1");
-            }
-        }
-
-        // Click and collect only: every order needs a pickup time in the future
-        LocalDateTime pickupTime = parsePickupTime(request.getPickupTime());
-        if (pickupTime.isBefore(LocalDateTime.now())) {
-            throw invalid("Pickup time must be in the future");
-        }
+        checkItems(request.getItemsList());
+        LocalDateTime pickupTime = parseFuturePickupTime(request.getPickupTime());
 
         Order order = orders.create(request.getCustomerId(), pickupTime, request.getItemsList());
         log.info("Created order {} for {} ({} products, total {})",
@@ -101,6 +87,31 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
         responseObserver.onNext(OrderList.newBuilder()
                 .addAllOrders(found)
                 .build());
+        responseObserver.onCompleted();
+    }
+
+    // The customer changes the pickup time and/or the products of their own order
+    @Override
+    public void updateOrder(UpdateOrderRequest request, StreamObserver<Order> responseObserver) {
+        Order existing = orders.findById(request.getId())
+                .orElseThrow(() -> new NotFoundException("Order " + request.getId() + " does not exist"));
+
+        if (request.getCustomerId() != existing.getCustomerId()) {
+            throw new BusinessRuleException("You can only edit your own orders");
+        }
+        if (!OrderStatusRules.canEdit(existing.getStatus())) {
+            throw new BusinessRuleException("Order " + request.getId() + " is " + existing.getStatus()
+                    + " and can no longer be edited");
+        }
+
+        checkItems(request.getItemsList());
+        LocalDateTime pickupTime = parseFuturePickupTime(request.getPickupTime());
+
+        Order updated = orders.update(request.getId(), pickupTime, request.getItemsList());
+        log.info("Order {} edited by {} ({} products, total {}, pickup {})", updated.getId(),
+                updated.getCustomerName(), updated.getItemsCount(), updated.getTotal(), updated.getPickupTime());
+
+        responseObserver.onNext(updated);
         responseObserver.onCompleted();
     }
 
@@ -243,6 +254,29 @@ public class OrderServiceImpl extends OrderServiceGrpc.OrderServiceImplBase {
 
     private static String nullToEmpty(String s) {
         return s == null ? "" : s;
+    }
+
+    private static void checkItems(List<CreateOrderItem> items) {
+        if (items.isEmpty()) {
+            throw invalid("An order needs at least one product");
+        }
+        for (CreateOrderItem item : items) {
+            if (item.getProductId() <= 0) {
+                throw invalid("Product id is required for every item");
+            }
+            if (item.getQuantity() <= 0) {
+                throw invalid("Quantity must be at least 1");
+            }
+        }
+    }
+
+    // Click and collect only: every order needs a pickup time in the future
+    private static LocalDateTime parseFuturePickupTime(String text) {
+        LocalDateTime pickupTime = parsePickupTime(text);
+        if (pickupTime.isBefore(LocalDateTime.now())) {
+            throw invalid("Pickup time must be in the future");
+        }
+        return pickupTime;
     }
 
     // Accepts "2026-12-01 14:30" and "2026-12-01T14:30" (what an HTML date-time input sends)

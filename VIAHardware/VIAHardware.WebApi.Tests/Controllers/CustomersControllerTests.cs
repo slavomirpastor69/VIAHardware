@@ -68,6 +68,25 @@ public class CustomersControllerTests
     }
 
     [Fact]
+    public async Task Register_ReturnsConflict_WhenUsernameIsTaken()
+    {
+        javaServer
+            .Setup(s => s.CreateCustomerAsync(
+                It.IsAny<CreateCustomerRequest>(),
+                null, null, default))
+            .Throws(new RpcException(
+                new Status(StatusCode.FailedPrecondition, "Username already exists")));
+
+        var result = await CreateController().Register(new RegisterCustomerRequest(
+            "John", "Smith", "john123", "password",
+            "Main Street", "Horsens", "8700",
+            "2000-01-01", "Male"));
+
+        var conflict = Assert.IsType<ConflictObjectResult>(result);
+        Assert.Equal("Username already exists", conflict.Value);
+    }
+
+    [Fact]
     public async Task Get_ReturnsCustomerProfile_WhenSuccessful()
     {
         javaServer

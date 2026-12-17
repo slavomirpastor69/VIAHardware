@@ -23,6 +23,11 @@ public final class OrderStatusRules {
         };
     }
 
+    // The customer can change the pickup time and the products until the shop has answered
+    public static boolean canEdit(OrderStatus current) {
+        return current == OrderStatus.PENDING;
+    }
+
     public static boolean canChange(OrderStatus from, OrderStatus to) {
         return allowedNext(from).contains(to);
     }

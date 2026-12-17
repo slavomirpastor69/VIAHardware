@@ -11,6 +11,7 @@ option csharp_namespace = "VIAHardware.Grpc";
 service OrderService {
   rpc CreateOrder (CreateOrderRequest) returns (Order);
   rpc GetOrders (GetOrdersRequest) returns (OrderList);
+  rpc UpdateOrder (UpdateOrderRequest) returns (Order);
   rpc UpdateOrderStatus (UpdateOrderStatusRequest) returns (Order);
   rpc CreateCustomer (CreateCustomerRequest) returns (Customer);
   rpc GetCustomer (GetCustomerRequest) returns (Customer);
@@ -61,6 +62,15 @@ message CreateOrderRequest {
   reserved 2, 3;                // were delivery_type / delivery_address
   string pickup_time = 4;       // required, "yyyy-MM-dd HH:mm"
   repeated CreateOrderItem items = 5;
+}
+
+// The customer edits their own order, only while it is PENDING.
+// pickup_time and items replace what was saved: a product that is left out is removed.
+message UpdateOrderRequest {
+  int32 id = 1;
+  int32 customer_id = 2;        // must be the customer who placed the order
+  string pickup_time = 3;       // required, "yyyy-MM-dd HH:mm"
+  repeated CreateOrderItem items = 4;  // at least one
 }
 
 // Employees see every order, newest first.

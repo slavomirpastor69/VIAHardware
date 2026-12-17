@@ -27,6 +27,10 @@ public interface OrderRepository {
 
     Optional<Order> findById(int id);
 
+    // Replaces the pickup time and the items of a PENDING order and moves the reserved stock
+    // to match, all or nothing. Fails if the order is no longer PENDING.
+    Order update(int id, LocalDateTime pickupTime, List<CreateOrderItem> items);
+
     // Changes the status and updates the product stock to match.
     // employeeId may be null; declineReason is only stored for DECLINED.
     Order updateStatus(int id, OrderStatus from, OrderStatus to, Integer employeeId, String declineReason);

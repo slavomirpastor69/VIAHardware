@@ -46,7 +46,7 @@ public class CustomersController : ControllerBase
         }
         catch (RpcException e)
         {
-            return StatusCode(500, e.Status.Detail);
+            return FromGrpcError(e); // e.g. 409 when the username is taken
         }
     }
 

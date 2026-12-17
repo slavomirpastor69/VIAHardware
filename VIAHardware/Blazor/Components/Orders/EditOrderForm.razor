@@ -1,0 +1,204 @@
+@using System.Globalization
+@inject HttpClient Http
+@inject ProductStore Products
+
+@* Customer: change the pickup time and the products of a Pending order. Shown inside the order card on My orders. *@
+
+<div class="my-order-edit">
+    <label class="my-order-edit-pickup">
+        Pickup time
+        <input type="datetime-local" @bind="pickupTime"
+               min="@DateTime.Now.ToString("yyyy-MM-ddTHH:mm", CultureInfo.InvariantCulture)" />
+    </label>
+
+    <table class="my-order-items">
+        <thead>
+            <tr><th>Product</th><th>Qty</th><th>Price</th><th>Subtotal</th><th></th></tr>
+        </thead>
+        <tbody>
+            @foreach (Line line in lines)
+            {
+                <tr @key="line.ProductId">
+                    <td>@line.Name</td>
+                    <td>
+                        <select aria-label="Quantity of @line.Name" @bind="line.Quantity">
+                            @for (int n = 1; n <= line.Max; n++)
+                            {
+                                <option value="@n">@n</option>
+                            }
+                        </select>
+                    </td>
+                    <td>@Money(line.UnitPrice)</td>
+                    <td>@Money(line.UnitPrice * line.Quantity)</td>
+                    <td>
+                        @* An order needs at least one product. To drop everything, cancel the order. *@
+                        <button class="my-order-remove" @onclick="() => lines.Remove(line)"
+                                disabled="@(busy || lines.Count == 1)">Remove</button>
+                    </td>
+                </tr>
+            }
+        </tbody>
+        <tfoot>
+            <tr><td colspan="3">New total</td><td>@Money(lines.Sum(l => l.UnitPrice * l.Quantity))</td><td></td></tr>
+        </tfoot>
+    </table>
+
+    @if (Addable.Any())
+    {
+        <label class="my-order-edit-add">
+            Add a product
+            <select value="0" @onchange="AddProduct" @key="lines.Count">
+                <option value="0">Choose a product...</option>
+                @foreach (ProductView p in Addable)
+                {
+                    <option value="@p.Id">@p.Name (@Money(p.Price))</option>
+                }
+            </select>
+        </label>
+    }
+
+    @if (error != null)
+    {
+        <p class="my-orders-error">@error</p>
+    }
+
+    <div class="my-order-actions">
+        <button class="my-order-save" @onclick="Save" disabled="@busy">@(busy ? "Saving..." : "Save changes")</button>
+        <button class="my-order-keep" @onclick="OnClose" disabled="@busy">Discard changes</button>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public OrderView Order { get; set; } = default!;
+
+    // The changes were saved
+    [Parameter] public EventCallback OnSaved { get; set; }
+
+    // The customer does not want to edit after all
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    // One product in the form
+    private class Line
+    {
+        public int ProductId { get; init; }
+        public string Name { get; init; } = "";
+        public double UnitPrice { get; init; }
+        public int Quantity { get; set; }
+        public int Max { get; set; }
+    }
+
+    private DateTime pickupTime;
+    private List<Line> lines = new();
+    private List<ProductView> products = new();
+    private string? error;
+    private bool busy;
+
+    // Products that can still be bought and are not in the order yet
+    private IEnumerable<ProductView> Addable => products
+        .Where(p => p.Available > 0 && lines.All(l => l.ProductId != p.Id))
+        .OrderBy(p => p.Name);
+
+    protected override async Task OnInitializedAsync()
+    {
+        pickupTime = DateTime.TryParseExact(Order.PickupTime, "yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture,
+            DateTimeStyles.None, out DateTime parsed) ? parsed : DateTime.Today.AddDays(1).AddHours(12);
+
+        // Until the stock is loaded, the quantities can only go down
+        lines = Order.Items.Select(i => new Line
+        {
+            ProductId = i.ProductId,
+            Name = i.ProductName,
+            UnitPrice = i.UnitPrice,
+            Quantity = i.Quantity,
+            Max = i.Quantity
+        }).ToList();
+
+        try
+        {
+            products = await Products.GetAllAsync();
+            foreach (Line line in lines)
+            {
+                line.Max = MaxQuantity(line.ProductId);
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Could not load the products: " + e.Message;
+        }
+    }
+
+    private int OrderedBefore(int productId) =>
+        Order.Items.FirstOrDefault(i => i.ProductId == productId)?.Quantity ?? 0;
+
+    // Same limit as the cart: what is in stock, at most 10, but never below what was ordered.
+    // What this order already reserved is also available to it.
+    private int MaxQuantity(int productId)
+    {
+        int ordered = OrderedBefore(productId);
+        int available = products.FirstOrDefault(p => p.Id == productId)?.Available ?? 0;
+        return Math.Max(ordered, Math.Min(10, available + ordered));
+    }
+
+    private void AddProduct(ChangeEventArgs e)
+    {
+        ProductView? product = products.FirstOrDefault(p => p.Id.ToString() == e.Value?.ToString());
+        if (product == null || lines.Any(l => l.ProductId == product.Id))
+        {
+            return;
+        }
+
+        // Removed and added again: it keeps the price from when it was ordered
+        OrderItemView? ordered = Order.Items.FirstOrDefault(i => i.ProductId == product.Id);
+        lines.Add(new Line
+        {
+            ProductId = product.Id,
+            Name = product.Name,
+            UnitPrice = ordered?.UnitPrice ?? product.Price,
+            Quantity = 1,
+            Max = MaxQuantity(product.Id)
+        });
+    }
+
+    private async Task Save()
+    {
+        if (pickupTime <= DateTime.Now)
+        {
+            error = "Choose a pickup time in the future.";
+            return;
+        }
+
+        busy = true;
+        error = null;
+
+        var body = new
+        {
+            customerId = Order.CustomerId,
+            pickupTime = pickupTime.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
+            items = lines.Select(l => new { productId = l.ProductId, quantity = l.Quantity })
+        };
+
+        try
+        {
+            HttpResponseMessage response = await Http.PutAsJsonAsync($"api/orders/{Order.Id}", body);
+            if (response.IsSuccessStatusCode)
+            {
+                await OnSaved.InvokeAsync();
+            }
+            else
+            {
+                // e.g. not enough stock, or the shop accepted the order in the meantime
+                error = await response.Content.ReadAsStringAsync();
+            }
+        }
+        catch (HttpRequestException e)
+        {
+            error = "Web API is not reachable: " + e.Message;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private static string Money(double amount) => amount.ToString("0.00") + " DKK";
+}

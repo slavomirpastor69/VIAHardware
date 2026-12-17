@@ -56,6 +56,16 @@ class OrderStatusRulesTest {
     }
 
     @Test
+    void canEdit_only_while_pending() {
+        assertTrue(OrderStatusRules.canEdit(OrderStatus.PENDING));
+
+        assertFalse(OrderStatusRules.canEdit(OrderStatus.ACCEPTED));
+        assertFalse(OrderStatusRules.canEdit(OrderStatus.DECLINED));
+        assertFalse(OrderStatusRules.canEdit(OrderStatus.COMPLETED));
+        assertFalse(OrderStatusRules.canEdit(OrderStatus.CANCELLED));
+    }
+
+    @Test
     void canChange_rejects_invalid_transitions() {
         assertFalse(OrderStatusRules.canChange(
             OrderStatus.PENDING, OrderStatus.COMPLETED));
